@@ -276,7 +276,7 @@ button, .boton, a { -webkit-tap-highlight-color: transparent; }
 .portada-tarjeta, .portada-sin-imagen {
     display: block;
     width: 100%;
-    height: 220px;
+    height: 150px;
     object-fit: cover;
     background: #dce8e2;
 }
@@ -569,7 +569,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
     .header > .catalogo-descripcion { font-size: 13px; }
     .pagina { width: 92%; margin-bottom: 50px; }
     .rejilla-contenidos { grid-template-columns: 1fr; }
-    .portada-tarjeta, .portada-sin-imagen { height: 220px; }
+    .portada-tarjeta, .portada-sin-imagen { height: 135px; }
     .galeria { grid-template-columns: 1fr; }
     .imagen-galeria { height: 230px; }
     .acciones-formulario { flex-direction: column-reverse; align-items: stretch; }
@@ -2123,9 +2123,9 @@ select,
 }
 .interes-producto-imagen{
  display:block;
- flex:0 0 104px;
- width:104px;
- height:104px;
+ flex:0 0 72px;
+ width:72px;
+ height:72px;
  overflow:hidden;
  border:1px solid var(--line);
  border-radius:7px;
@@ -2151,7 +2151,7 @@ select,
 .interes-producto-detalle p{margin:8px 0}
 @media(max-width:520px){
  .interes-producto-fila{gap:11px}
- .interes-producto-imagen{flex-basis:82px;width:82px;height:82px}
+ .interes-producto-imagen{flex-basis:60px;width:60px;height:60px}
  .interes-producto-detalle .notificacion-meta{display:block}
  .interes-producto-detalle .notificacion-meta time{display:block;margin:5px 0 0}
 }
