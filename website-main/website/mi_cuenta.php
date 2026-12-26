@@ -486,6 +486,7 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
                 <?php endif; ?>
                 <label for="imagenes"><?= $contenidoEditar ? "Agregar imágenes" : "Imágenes" ?></label>
                 <input id="imagenes" class="input-archivo" type="file" name="imagenes[]" accept="image/jpeg,image/png,image/gif,image/webp" multiple <?= $contenidoEditar ? "" : "required" ?>>
+                <div id="previsualizacion-imagenes" class="previsualizacion-imagenes" aria-live="polite" hidden></div>
                 <small>Hasta 15 imágenes en total. JPG, PNG, GIF o WEBP; máximo 8 MB por archivo.</small>
                 <label for="descripcion">Descripción</label>
                 <textarea id="descripcion" name="descripcion" rows="8" required><?= h($contenidoEditar["descripcion"] ?? "") ?></textarea>
@@ -518,5 +519,32 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
     <?php else: $integrado = true; $_GET["tab"] = $tabActividad; require __DIR__ . "/cuenta_actividad.php"; endif; ?>
 </main>
 <?php require __DIR__ . "/includes/footer.php"; ?>
+
+<script>
+(function(){
+ const campo=document.getElementById("imagenes");
+ const zona=document.getElementById("previsualizacion-imagenes");
+ if(!campo||!zona)return;
+ let urls=[];
+ campo.addEventListener("change",function(){
+  urls.forEach(url=>URL.revokeObjectURL(url)); urls=[]; zona.replaceChildren();
+  const archivos=Array.from(campo.files||[]);
+  if(!archivos.length){zona.hidden=true;return;}
+  const titulo=document.createElement("div"); titulo.className="previsualizacion-titulo";
+  titulo.textContent=archivos.length+" imagen"+(archivos.length===1?" seleccionada":" seleccionadas"); zona.appendChild(titulo);
+  const rejilla=document.createElement("div"); rejilla.className="previsualizacion-rejilla";
+  archivos.forEach((archivo)=>{
+   if(!archivo.type.startsWith("image/"))return;
+   const url=URL.createObjectURL(archivo); urls.push(url);
+   const tarjeta=document.createElement("div"); tarjeta.className="previsualizacion-item";
+   const img=document.createElement("img"); img.src=url; img.alt=archivo.name;
+   const nombre=document.createElement("span"); nombre.textContent=archivo.name; nombre.title=archivo.name;
+   tarjeta.append(img,nombre); rejilla.appendChild(tarjeta);
+  });
+  zona.appendChild(rejilla); zona.hidden=rejilla.children.length===0;
+ });
+ window.addEventListener("beforeunload",()=>urls.forEach(url=>URL.revokeObjectURL(url)));
+})();
+</script>
 </body>
 </html>
