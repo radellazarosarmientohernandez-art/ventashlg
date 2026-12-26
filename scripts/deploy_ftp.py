@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Incrementally deploy the website to InfinityFree over FTP.
 
+Manual full deployment trigger: remove the remote manifest to force a complete upload.
+
 A remote JSON manifest stores SHA-256 hashes for files successfully uploaded
 by this workflow. Matching files are skipped only when the remote file also
 exists and its size matches. Changed/new files are uploaded with the existing
