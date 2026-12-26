@@ -2474,3 +2474,58 @@ select,
 .previsualizacion-item{min-width:0;display:flex;flex-direction:column;gap:4px}
 .previsualizacion-item img{display:block;width:100%;height:72px;object-fit:cover;border-radius:6px;background:#e7edf4;border:1px solid #dce5ef}
 .previsualizacion-item span{font-size:10px;color:#61758a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Chat renovado: burbujas alternadas, más anchas y con fondo suave. */
+.mensajes-layout .lista-mensajes{
+ background-color:#eef3f9;
+ background-image:
+  radial-gradient(circle at 12px 12px,rgba(105,139,177,.09) 1px,transparent 1.4px),
+  linear-gradient(145deg,#f3f7fc 0%,#eaf1f9 100%);
+ background-size:24px 24px,100% 100%;
+ padding:18px clamp(10px,2.2vw,24px);
+ gap:10px;
+}
+.mensajes-layout .lista-mensajes .burbuja-mensaje{
+ width:fit-content;
+ min-width:min(38%,230px);
+ max-width:min(78%,620px);
+ align-self:flex-start;
+ margin:0 auto 0 0;
+ padding:10px 13px;
+ border:1px solid #d9e3ef;
+ border-radius:15px 15px 15px 5px;
+ background:rgba(255,255,255,.96);
+ box-shadow:0 2px 6px rgba(37,66,99,.07);
+}
+.mensajes-layout .lista-mensajes .burbuja-mensaje.propio{
+ align-self:flex-end;
+ margin:0 0 0 auto;
+ border-color:#c6dbef;
+ border-radius:15px 15px 5px 15px;
+ background:rgba(224,238,251,.98);
+}
+.mensajes-layout .lista-mensajes .burbuja-mensaje .texto-mensaje-chat{
+ font-size:13px;
+ line-height:1.55;
+}
+.mensajes-layout .lista-mensajes .burbuja-mensaje small{
+ color:#71839a;
+}
+@media(max-width:760px){
+ .mensajes-layout .lista-mensajes .burbuja-mensaje{
+  min-width:min(46%,190px);
+  max-width:88%;
+ }
+}
+@media(max-width:480px){
+ .mensajes-layout .lista-mensajes{
+  padding:12px 8px;
+  gap:9px;
+ }
+ .mensajes-layout .lista-mensajes .burbuja-mensaje{
+  min-width:0;
+  max-width:92%;
+  padding:9px 10px;
+ }
+}
+
