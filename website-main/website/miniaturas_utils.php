@@ -1,6 +1,6 @@
 <?php
 /** Miniaturas independientes para las tarjetas del catálogo. */
-function generarMiniaturaProducto($rutaOriginal, $nombreOriginal, $maxLado = 600) {
+function generarMiniaturaProducto($rutaOriginal, $nombreOriginal, $maxLado = 360, $forzar = false) {
     if (!extension_loaded("gd") || !is_file($rutaOriginal)) return false;
     $info = @getimagesize($rutaOriginal);
     if (!$info || empty($info[0]) || empty($info[1])) return false;
