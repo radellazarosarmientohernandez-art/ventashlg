@@ -2464,3 +2464,13 @@ select,
 .lista-mensajes .burbuja-mensaje.propio .estado-lectura-mensaje{
  color:#286b9f;
 }
+
+
+/* Miniaturas previas de las imágenes seleccionadas para publicar productos. */
+.previsualizacion-imagenes{margin:10px 0 16px;padding:10px;border:1px solid #d7e2ee;border-radius:8px;background:#f7faff}
+.previsualizacion-imagenes[hidden]{display:none}
+.previsualizacion-titulo{margin-bottom:8px;color:#45627f;font-size:12px;font-weight:600}
+.previsualizacion-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:9px}
+.previsualizacion-item{min-width:0;display:flex;flex-direction:column;gap:4px}
+.previsualizacion-item img{display:block;width:100%;height:72px;object-fit:cover;border-radius:6px;background:#e7edf4;border:1px solid #dce5ef}
+.previsualizacion-item span{font-size:10px;color:#61758a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
