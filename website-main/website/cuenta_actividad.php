@@ -60,8 +60,17 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
  }
   if(($_POST["accion"]??"")==="eliminar_conversacion"){
    $otroId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);
-   if($otroId&&$otroId!==$yo){if($esAdmin){$q=$conexion->prepare("DELETE FROM mensajes WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");$q->execute([$yo,$otroId,$otroId,$yo]);}else{$q=$conexion->prepare("UPDATE mensajes SET oculto_remitente=CASE WHEN remitente_id=? THEN 1 ELSE oculto_remitente END, oculto_destinatario=CASE WHEN destinatario_id=? THEN 1 ELSE oculto_destinatario END WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");$q->execute([$yo,$yo,$yo,$otroId,$otroId,$yo]);}}
-
+   if($otroId&&$otroId!==$yo){
+    if($esAdmin){
+     $q=$conexion->prepare("DELETE FROM mensajes WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");
+     $q->execute([$yo,$otroId,$otroId,$yo]);
+    }else{
+     $q=$conexion->prepare("UPDATE mensajes SET oculto_remitente=CASE WHEN remitente_id=? THEN 1 ELSE oculto_remitente END, oculto_destinatario=CASE WHEN destinatario_id=? THEN 1 ELSE oculto_destinatario END WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");
+     $q->execute([$yo,$yo,$yo,$otroId,$otroId,$yo]);
+    }
+   }
+   header("Location: mi_cuenta.php?tab=mensajes");exit;
+  }
   if(($_POST["accion"]??"")==="eliminar_mensaje_chat"){
    $mensajeId=filter_var($_POST["mensaje_id"]??null,FILTER_VALIDATE_INT);
    $otroId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);
@@ -77,13 +86,7 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
    }
    header("Location: mi_cuenta.php?tab=mensajes&conversacion=".(int)$otroId);exit;
   }
-  header("Location: mi_cuenta.php?tab=mensajes");exit;
- }
- $destId=filter_var($_POST["destinatario_id"]??null,FILTER_VALIDATE_INT);$texto=trim($_POST["mensaje"]??"");
- if(!$destId||$destId===$yo||$texto===""||longitudTexto($texto)>5000)$error="Selecciona un destinatario y escribe un mensaje de hasta 5000 caracteres.";
- else{$q=$conexion->prepare("SELECT id FROM usuarios WHERE id=?");$q->execute([$destId]);if(!$q->fetchColumn())$error="El usuario seleccionado no existe.";else{$q=$conexion->prepare("INSERT INTO mensajes(remitente_id,destinatario_id,mensaje) VALUES(?,?,?)");$q->execute([$yo,$destId,$texto]);header("Location: "."mi_cuenta.php?tab=mensajes&conversacion=".$destId);exit;}}
-}
-$destId=filter_var($_GET["conversacion"]??null,FILTER_VALIDATE_INT);
+ $destId=filter_var($_GET["conversacion"]??null,FILTER_VALIDATE_INT);
 $chat=[];$persona=null;$usuarios=[];$usuariosConChat=[];$usuariosSinChat=[];$mensajesNoLeidos=0;
 try {
  if($destino!==""){$q=$conexion->prepare("SELECT id FROM usuarios WHERE usuario=?");$q->execute([$destino]);$destId=(int)$q->fetchColumn();}
