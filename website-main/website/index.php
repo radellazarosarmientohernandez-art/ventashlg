@@ -93,6 +93,22 @@ try {
  }
 } catch(Throwable $e) { error_log("Error al cargar productos: ".$e->getMessage()); $errorCatalogo=true; }
 
+// Crear la tabla de respuestas sin exigir una migración manual.
+try {
+    $conexion->exec("CREATE TABLE IF NOT EXISTS comentarios_respuestas (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        comentario_id INT UNSIGNED NOT NULL,
+        usuario_id INT UNSIGNED NOT NULL,
+        nombre VARCHAR(80) NOT NULL,
+        respuesta TEXT NOT NULL,
+        fecha TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_respuestas_comentario (comentario_id),
+        INDEX idx_respuestas_usuario (usuario_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (Throwable $e) {
+    error_log("No se pudo preparar la tabla de respuestas: ".$e->getMessage());
+}
+
 if (empty($_SESSION["csrf_token"])) $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 $csrf = $_SESSION["csrf_token"];
 $mensajeAccion = "";
@@ -110,7 +126,12 @@ if ($producto && $_SERVER["REQUEST_METHOD"] === "POST") {
     if ($accion === "eliminar_comentarios") {
         if (!$esAdmin) { http_response_code(403); exit("No tienes permiso para eliminar comentarios."); }
         $ids = array_values(array_unique(array_filter(array_map("intval", $_POST["comentarios_ids"] ?? []), fn($v) => $v > 0)));
-        if ($ids) { $marks = implode(",", array_fill(0, count($ids), "?")); $st = $conexion->prepare("DELETE FROM comentarios WHERE id IN ($marks) AND producto_id = ?"); $st->execute(array_merge($ids, [(int)$producto["id"]])); }
+        if ($ids) {
+            $marks = implode(",", array_fill(0, count($ids), "?"));
+            $conexion->prepare("DELETE FROM comentarios_respuestas WHERE comentario_id IN ($marks)")->execute($ids);
+            $st = $conexion->prepare("DELETE FROM comentarios WHERE id IN ($marks) AND producto_id = ?");
+            $st->execute(array_merge($ids, [(int)$producto["id"]]));
+        }
         header("Location: index.php?id=".(int)$producto["id"]."#comentarios"); exit;
     } elseif ($accion === "eliminar_comentario") {
         if (!$esAdmin) {
@@ -119,6 +140,7 @@ if ($producto && $_SERVER["REQUEST_METHOD"] === "POST") {
         }
         $comentarioId = filter_var($_POST["comentario_id"] ?? null, FILTER_VALIDATE_INT);
         if ($comentarioId) {
+            $conexion->prepare("DELETE FROM comentarios_respuestas WHERE comentario_id = ?")->execute([$comentarioId]);
             $st = $conexion->prepare("DELETE FROM comentarios WHERE id = ? AND producto_id = ?");
             $st->execute([$comentarioId, (int)$producto["id"]]);
         }
@@ -134,6 +156,29 @@ if ($producto && $_SERVER["REQUEST_METHOD"] === "POST") {
             $nombre = $autenticado ? (string)$_SESSION["usuario"] : "Anónimo";
             $st = $conexion->prepare("INSERT INTO comentarios (producto_id, usuario_id, nombre, comentario) VALUES (?, ?, ?, ?)");
             $st->execute([(int)$producto["id"], $uid, $nombre, $texto]);
+            header("Location: index.php?id=".(int)$producto["id"]."#comentarios");
+            exit;
+        }
+    } elseif ($accion === "responder_comentario") {
+        if (!$autenticado) {
+            $destino = "index.php?id=".(int)$producto["id"]."#comentarios";
+            header("Location: login.php?return=".rawurlencode($destino));
+            exit;
+        }
+        $comentarioId = filter_var($_POST["comentario_id"] ?? null, FILTER_VALIDATE_INT);
+        $texto = trim((string)($_POST["respuesta"] ?? ""));
+        $longitud = function_exists("mb_strlen") ? mb_strlen($texto, "UTF-8") : strlen($texto);
+        if (!$comentarioId || $texto === "" || $longitud > 2000) {
+            $errorAccion = "Escribe una respuesta de hasta 2000 caracteres.";
+        } else {
+            $verificar = $conexion->prepare("SELECT id FROM comentarios WHERE id = ? AND producto_id = ? LIMIT 1");
+            $verificar->execute([$comentarioId, (int)$producto["id"]]);
+            if (!$verificar->fetchColumn()) {
+                http_response_code(404);
+                exit("El comentario al que intentas responder ya no existe.");
+            }
+            $st = $conexion->prepare("INSERT INTO comentarios_respuestas (comentario_id, usuario_id, nombre, respuesta) VALUES (?, ?, ?, ?)");
+            $st->execute([$comentarioId, (int)$_SESSION["usuario_id"], (string)$_SESSION["usuario"], $texto]);
             header("Location: index.php?id=".(int)$producto["id"]."#comentarios");
             exit;
         }
@@ -186,6 +231,18 @@ if ($producto) {
         $st = $conexion->prepare("SELECT c.*, u.usuario FROM comentarios c LEFT JOIN usuarios u ON u.id=c.usuario_id WHERE c.producto_id=? ORDER BY c.fecha DESC, c.id DESC");
         $st->execute([(int)$producto["id"]]);
         $comentarios = $st->fetchAll(PDO::FETCH_ASSOC);
+        if ($comentarios) {
+            $comentarioIds = array_map("intval", array_column($comentarios, "id"));
+            $marksRespuestas = implode(",", array_fill(0, count($comentarioIds), "?"));
+            $qRespuestas = $conexion->prepare("SELECT r.*, u.usuario FROM comentarios_respuestas r LEFT JOIN usuarios u ON u.id=r.usuario_id WHERE r.comentario_id IN ($marksRespuestas) ORDER BY r.fecha ASC, r.id ASC");
+            $qRespuestas->execute($comentarioIds);
+            $respuestasPorComentario = [];
+            foreach ($qRespuestas->fetchAll(PDO::FETCH_ASSOC) as $respuesta) {
+                $respuestasPorComentario[(int)$respuesta["comentario_id"]][] = $respuesta;
+            }
+        } else {
+            $respuestasPorComentario = [];
+        }
         $st = $conexion->prepare("SELECT COUNT(*) FROM intereses WHERE producto_id=?");
         $st->execute([(int)$producto["id"]]);
         $totalInteresados = (int)$st->fetchColumn();
@@ -284,8 +341,13 @@ if ($producto) {
   </form>
   <?php if(!$comentarios): ?><p class="comentarios-vacios">Todavía no hay comentarios. Sé el primero en comentar.</p>
   <?php else: ?><?php if($esAdmin): ?><form method="post" class="form-seleccion-multiple" onsubmit="return confirm('¿Eliminar los comentarios seleccionados? Esta acción no se puede deshacer.');"><input type="hidden" name="csrf_token" value="<?=h($csrf)?>"><input type="hidden" name="accion" value="eliminar_comentarios"><div class="acciones-seleccion"><label><input type="checkbox" id="seleccionar-todos-comentarios"> Seleccionar todos</label><button class="boton boton-peligro" type="submit">Eliminar seleccionados</button></div><?php endif; ?>
-   <div class="lista-comentarios"><?php foreach($comentarios as $comentario): ?><article class="comentario"><?php if($esAdmin): ?><label class="selector-elemento"><input type="checkbox" name="comentarios_ids[]" value="<?=(int)$comentario["id"]?>"> Seleccionar</label><?php endif; ?><div class="comentario-meta"><strong><?=h($comentario["nombre"] ?: "Anónimo")?></strong><time><?=h($comentario["fecha"])?></time></div><p><?=nl2br(h($comentario["comentario"]))?></p></article><?php endforeach; ?></div>
-   <?php if($esAdmin): ?></form><script>document.getElementById("seleccionar-todos-comentarios")?.addEventListener("change",function(){document.querySelectorAll('input[name="comentarios_ids[]"]').forEach(c=>c.checked=this.checked);});</script><?php endif; ?><?php endif; ?>
+   <div class="lista-comentarios"><?php foreach($comentarios as $comentario): ?><article class="comentario"><?php if($esAdmin): ?><label class="selector-elemento"><input type="checkbox" name="comentarios_ids[]" value="<?=(int)$comentario["id"]?>"> Seleccionar</label><?php endif; ?><div class="comentario-meta"><strong><?=h($comentario["nombre"] ?: "Anónimo")?></strong><time><?=h($comentario["fecha"])?></time></div><p><?=nl2br(h($comentario["comentario"]))?></p>
+     <?php foreach(($respuestasPorComentario[(int)$comentario["id"]] ?? []) as $respuesta): ?>
+      <div class="comentario-respuesta"><div class="comentario-meta"><strong><?=h($respuesta["nombre"] ?: $respuesta["usuario"] ?: "Usuario")?></strong><time><?=h($respuesta["fecha"])?></time></div><p><?=nl2br(h($respuesta["respuesta"]))?></p></div>
+     <?php endforeach; ?>
+     <?php if($autenticado): ?><form class="form-responder-comentario" method="post"><input type="hidden" name="csrf_token" value="<?=h($csrf)?>"><input type="hidden" name="accion" value="responder_comentario"><input type="hidden" name="comentario_id" value="<?=(int)$comentario["id"]?>"><label>Responder<textarea name="respuesta" rows="2" maxlength="2000" required placeholder="Escribe tu respuesta..."></textarea></label><button class="boton boton-secundario" type="submit">Enviar respuesta</button></form><?php else: ?><p class="nota-responder">Inicia sesión para responder a este comentario.</p><?php endif; ?>
+    </article><?php endforeach; ?></div>
+    <?php if($esAdmin): ?></form><script>document.getElementById("seleccionar-todos-comentarios")?.addEventListener("change",function(){document.querySelectorAll('input[name="comentarios_ids[]"]').forEach(c=>c.checked=this.checked);});</script><?php endif; ?><?php endif; ?>
  </section>
 <?php elseif(!$errorCatalogo && !$producto): ?>
  <div class="catalogo-herramientas">
