@@ -2453,3 +2453,14 @@ select,
  overflow-wrap:anywhere;
  white-space:pre-wrap;
 }
+
+
+/* Indicador de entrega y lectura en los mensajes enviados. */
+.estado-lectura-mensaje{
+ color:#52769b;
+ font-weight:600;
+ white-space:nowrap;
+}
+.lista-mensajes .burbuja-mensaje.propio .estado-lectura-mensaje{
+ color:#286b9f;
+}
