@@ -26,20 +26,31 @@ try {
             PDO::ATTR_EMULATE_PREPARES => false,
         ]
     );
+
     $pdo->exec("CREATE TABLE IF NOT EXISTS conexiones_prueba (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        visitor_id CHAR(64) NOT NULL,
         ip_publica VARCHAR(45) NOT NULL,
         hostname VARCHAR(255) NULL,
         puerto_origen INT UNSIGNED NULL,
         fecha_hora DATETIME NOT NULL,
         navegador TEXT NULL,
         INDEX idx_fecha_hora (fecha_hora),
-        INDEX idx_ip_publica (ip_publica)
+        INDEX idx_ip_publica (ip_publica),
+        INDEX idx_visitor_id (visitor_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    // Migración automática si la tabla ya existía de la primera versión.
+    $column = $pdo->query("SHOW COLUMNS FROM conexiones_prueba LIKE 'visitor_id'")->fetch();
+    if (!$column) {
+        $pdo->exec("ALTER TABLE conexiones_prueba
+                    ADD visitor_id CHAR(64) NOT NULL DEFAULT '' AFTER id,
+                    ADD INDEX idx_visitor_id (visitor_id)");
+    }
 } catch (Throwable $e) {
     error_log('Conexiones prueba DB: ' . $e->getMessage());
     http_response_code(503);
-    exit('No se pudo conectar con la base de datos de pruebas.');
+    exit('No se pudo conectar o preparar la base de datos de pruebas.');
 }
 
 function conexiones_h(string $value): string {
