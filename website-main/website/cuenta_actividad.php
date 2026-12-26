@@ -120,7 +120,7 @@ try {
  $errorMensajesVisitantes="No se pudieron cargar los mensajes de visitantes. Revisa mensajes_visitantes y contenido.";
 }
 try {
- $q=$conexion->prepare("SELECT i.id,i.fecha,u.id AS usuario_id,u.usuario,c.titulo,c.id AS producto_id FROM intereses i JOIN usuarios u ON u.id=i.usuario_id JOIN contenido c ON c.id=i.producto_id WHERE i.vendedor_id=? ORDER BY i.fecha DESC");
+ $q=$conexion->prepare("SELECT i.id,i.fecha,u.id AS usuario_id,u.usuario,c.titulo,c.id AS producto_id,c.precio,(SELECT ci.imagen FROM contenido_imagenes ci WHERE ci.contenido_id=c.id ORDER BY ci.id LIMIT 1) AS portada FROM intereses i JOIN usuarios u ON u.id=i.usuario_id JOIN contenido c ON c.id=i.producto_id WHERE i.vendedor_id=? ORDER BY i.fecha DESC");
  $q->execute([$yo]);$intereses=$q->fetchAll(PDO::FETCH_ASSOC);
 } catch(Throwable $e) {
  error_log("Personas interesadas: ".$e->getMessage());
@@ -166,7 +166,7 @@ $totalAvisos=$mensajesNoLeidos+$notificacionesNoLeidas;
 <?php else: ?>
 <div class="lista-notificaciones"><?php foreach($misIntereses as $i): ?>
 <article class="notificacion-item notificacion-mi-interes">
-<div class="notificacion-meta"><strong><?=h($i["titulo"])?></strong><time>Te interesa desde <?=h($i["fecha"])?></time></div>
+<div class="interes-producto-fila"><?php if(!empty($i["portada"])): ?><a class="interes-producto-imagen" href="index.php?id=<?=(int)$i["producto_id"]?>" aria-label="Ver <?=h($i["titulo"])?>"><img src="<?=h(urlMiniaturaProducto($i["portada"]))?>" alt="<?=h($i["titulo"])?>" loading="lazy"></a><?php else: ?><div class="interes-producto-imagen sin-imagen" aria-label="Producto sin imagen">Sin imagen</div><?php endif; ?><div class="interes-producto-detalle"><div class="notificacion-meta"><strong><?=h($i["titulo"])?></strong><time>Te interesa desde <?=h($i["fecha"])?></time></div>
 <p><b>Vendedor:</b> <?php if(!empty($i["vendedor_id"])): ?><a href="vendedor.php?id=<?=(int)$i["vendedor_id"]?>"><?=h($i["vendedor"]??"Ver vendedor")?></a><?php else: ?><?=h($i["vendedor"]??"Usuario")?><?php endif; ?></p>
 <p><b>Precio:</b> <?=number_format((float)$i["precio"],2,",",".")?></p>
 <div class="acciones-mi-interes">
@@ -178,6 +178,7 @@ $totalAvisos=$mensajesNoLeidos+$notificacionesNoLeidas;
 <button class="boton boton-peligro" type="submit">Ya no me interesa</button>
 </form>
 </div>
+</div>
 </article>
 <?php endforeach; ?></div>
 <?php endif; ?>
@@ -186,7 +187,7 @@ $totalAvisos=$mensajesNoLeidos+$notificacionesNoLeidas;
 <?php elseif($tab==="personas_interesadas"): ?>
 <?php if(!empty($errorIntereses)): ?><div class="error"><?=h($errorIntereses)?></div><?php else: ?>
 <section class="panel-formulario panel-notificaciones"><h2>Personas interesadas en tus productos</h2><p class="ayuda-formulario">Esta información solo está disponible para ti como vendedor de los productos.</p>
-<?php if(!$intereses): ?><p class="ayuda-formulario">Todavía no hay personas interesadas en tus productos.</p><?php else: ?><div class="lista-notificaciones"><?php foreach($intereses as $i): ?><article class="notificacion-item"><div class="notificacion-meta"><strong><a href="vendedor.php?id=<?=(int)$i["usuario_id"]?>" title="Ver información de contacto de <?=h($i["usuario"])?>"><?=h($i["usuario"])?></a></strong><time><?=h($i["fecha"])?></time></div><p>Está interesado en <a href="index.php?id=<?=(int)$i["producto_id"]?>"><?=h($i["titulo"])?></a>.</p><div class="acciones-mi-interes"><a class="boton boton-enviar-mensaje" href="mi_cuenta.php?tab=mensajes&amp;para=<?=rawurlencode($i["usuario"])?>">Enviar mensaje</a></div></article><?php endforeach; ?></div><?php endif; ?></section>
+<?php if(!$intereses): ?><p class="ayuda-formulario">Todavía no hay personas interesadas en tus productos.</p><?php else: ?><div class="lista-notificaciones"><?php foreach($intereses as $i): ?><article class="notificacion-item notificacion-persona-interesada"><div class="interes-producto-fila"><?php if(!empty($i["portada"])): ?><a class="interes-producto-imagen" href="index.php?id=<?=(int)$i["producto_id"]?>" aria-label="Ver <?=h($i["titulo"])?>"><img src="<?=h(urlMiniaturaProducto($i["portada"]))?>" alt="<?=h($i["titulo"])?>" loading="lazy"></a><?php else: ?><div class="interes-producto-imagen sin-imagen" aria-label="Producto sin imagen">Sin imagen</div><?php endif; ?><div class="interes-producto-detalle"><div class="notificacion-meta"><strong><a href="vendedor.php?id=<?=(int)$i["usuario_id"]?>" title="Ver información de contacto de <?=h($i["usuario"])?>"><?=h($i["usuario"])?></a></strong><time><?=h($i["fecha"])?></time></div><p>Está interesado en <a href="index.php?id=<?=(int)$i["producto_id"]?>"><?=h($i["titulo"])?></a>.</p><div class="acciones-mi-interes"><a class="boton boton-enviar-mensaje" href="mi_cuenta.php?tab=mensajes&amp;para=<?=rawurlencode($i["usuario"])?>">Enviar mensaje</a></div></div></div></article><?php endforeach; ?></div><?php endif; ?></section>
 <?php endif; ?>
 <?php else: ?>
 <?php if($error):?><div class="error"><?=h($error)?></div><?php endif;?>
