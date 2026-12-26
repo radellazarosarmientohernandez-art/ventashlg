@@ -2200,3 +2200,16 @@ select,
         min-height: 300px;
     }
 }
+
+/* Separación más cómoda entre las acciones de la ficha del producto. */
+.detalle-cabecera .acciones-contenido {
+    gap: 18px 24px;
+}
+.detalle-cabecera .acciones-contenido .boton {
+    margin: 0;
+}
+@media (max-width: 600px) {
+    .detalle-cabecera .acciones-contenido {
+        gap: 14px;
+    }
+}
