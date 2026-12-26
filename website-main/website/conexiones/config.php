@@ -27,6 +27,8 @@ try {
         ]
     );
 
+    // La tabla se crea si no existe. Las migraciones siguientes son aditivas:
+    // no eliminan ni reemplazan los registros que ya estén guardados.
     $pdo->exec("CREATE TABLE IF NOT EXISTS conexiones_prueba (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         visitor_id CHAR(64) NOT NULL,
@@ -35,17 +37,40 @@ try {
         puerto_origen INT UNSIGNED NULL,
         fecha_hora DATETIME NOT NULL,
         navegador TEXT NULL,
+        fingerprint_hash CHAR(64) NULL,
+        device_info TEXT NULL,
+        device_status VARCHAR(40) NULL,
         INDEX idx_fecha_hora (fecha_hora),
         INDEX idx_ip_publica (ip_publica),
-        INDEX idx_visitor_id (visitor_id)
+        INDEX idx_visitor_id (visitor_id),
+        INDEX idx_fingerprint_hash (fingerprint_hash)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    // Migración automática si la tabla ya existía de la primera versión.
-    $column = $pdo->query("SHOW COLUMNS FROM conexiones_prueba LIKE 'visitor_id'")->fetch();
-    if (!$column) {
-        $pdo->exec("ALTER TABLE conexiones_prueba
-                    ADD visitor_id CHAR(64) NOT NULL DEFAULT '' AFTER id,
-                    ADD INDEX idx_visitor_id (visitor_id)");
+    // Compatibilidad con instalaciones anteriores de la tabla.
+    $columnas = [
+        'visitor_id' => "ALTER TABLE conexiones_prueba ADD visitor_id CHAR(64) NOT NULL DEFAULT '' AFTER id",
+        'fingerprint_hash' => "ALTER TABLE conexiones_prueba ADD fingerprint_hash CHAR(64) NULL AFTER navegador",
+        'device_info' => "ALTER TABLE conexiones_prueba ADD device_info TEXT NULL AFTER fingerprint_hash",
+        'device_status' => "ALTER TABLE conexiones_prueba ADD device_status VARCHAR(40) NULL AFTER device_info",
+    ];
+    foreach ($columnas as $nombre => $sql) {
+        $check = $pdo->prepare("SHOW COLUMNS FROM conexiones_prueba LIKE :columna");
+        $check->execute([':columna' => $nombre]);
+        if (!$check->fetch()) {
+            $pdo->exec($sql);
+        }
+    }
+
+    $indices = [
+        'idx_visitor_id' => 'visitor_id',
+        'idx_fingerprint_hash' => 'fingerprint_hash',
+    ];
+    foreach ($indices as $indice => $columna) {
+        $check = $pdo->prepare("SHOW INDEX FROM conexiones_prueba WHERE Key_name = :indice");
+        $check->execute([':indice' => $indice]);
+        if (!$check->fetch()) {
+            $pdo->exec("CREATE INDEX {$indice} ON conexiones_prueba ({$columna})");
+        }
     }
 } catch (Throwable $e) {
     error_log('Conexiones prueba DB: ' . $e->getMessage());
