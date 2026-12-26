@@ -559,16 +559,22 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
   if(!archivo){zona.hidden=true;return;}
   if(!archivo.type.startsWith("image/")){zona.hidden=true;return;}
   urlActual=URL.createObjectURL(archivo);
+  const titulo=document.createElement("div");
+  titulo.className="previsualizacion-titulo";
+  titulo.textContent="Vista previa de la foto de perfil";
+  const rejilla=document.createElement("div");
+  rejilla.className="previsualizacion-rejilla";
   const tarjeta=document.createElement("div");
-  tarjeta.className="previsualizacion-imagen";
+  tarjeta.className="previsualizacion-item";
   const img=document.createElement("img");
   img.src=urlActual;
-  img.alt="Vista previa de la nueva foto de perfil";
-  img.className="miniatura-imagen";
-  const nombre=document.createElement("small");
+  img.alt="Miniatura de la nueva foto de perfil";
+  const nombre=document.createElement("span");
   nombre.textContent=archivo.name;
+  nombre.title=archivo.name;
   tarjeta.append(img,nombre);
-  zona.append(tarjeta);
+  rejilla.appendChild(tarjeta);
+  zona.append(titulo,rejilla);
   zona.hidden=false;
  });
  window.addEventListener("beforeunload",function(){
