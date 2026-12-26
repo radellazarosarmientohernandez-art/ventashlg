@@ -2557,3 +2557,39 @@ select,
  }
 }
 
+
+
+/* Centrar la marca VentasHLG en el encabezado, independientemente de los botones. */
+.header-principal{
+    position:relative;
+}
+.header .header-principal>h2{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    z-index:1;
+    text-align:center;
+}
+.header .header-principal>.header-usuario{
+    position:relative;
+    z-index:2;
+    justify-self:end;
+}
+@media(max-width:700px){
+    .header-principal{
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+        gap:14px;
+    }
+    .header .header-principal>h2{
+        position:static;
+        transform:none;
+        text-align:center;
+    }
+    .header .header-principal>.header-usuario{
+        justify-content:center;
+    }
+}
