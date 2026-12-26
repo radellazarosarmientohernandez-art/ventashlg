@@ -2201,15 +2201,26 @@ select,
     }
 }
 
-/* Separación más cómoda entre las acciones de la ficha del producto. */
+/* Acciones de la ficha: cada botón ocupa un extremo de la fila. */
 .detalle-cabecera .acciones-contenido {
-    gap: 18px 24px;
+    flex: 0 0 100%;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px 24px;
+    margin-left: 0;
 }
 .detalle-cabecera .acciones-contenido .boton {
     margin: 0;
 }
 @media (max-width: 600px) {
     .detalle-cabecera .acciones-contenido {
-        gap: 14px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+    .detalle-cabecera .acciones-contenido .boton {
+        width: 100%;
+        text-align: center;
     }
 }
