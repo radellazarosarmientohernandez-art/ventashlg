@@ -20,6 +20,12 @@ if(!$integrado){
  header("Location: ".$destinoCuenta,true,302);exit;
 }
 $yo=(int)$_SESSION["usuario_id"];
+// Copia independiente de cada conversación para cada participante.
+try {
+ $cols=$conexion->query("SHOW COLUMNS FROM mensajes")->fetchAll(PDO::FETCH_COLUMN);
+ if(!in_array("oculto_remitente",$cols,true))$conexion->exec("ALTER TABLE mensajes ADD COLUMN oculto_remitente TINYINT(1) NOT NULL DEFAULT 0");
+ if(!in_array("oculto_destinatario",$cols,true))$conexion->exec("ALTER TABLE mensajes ADD COLUMN oculto_destinatario TINYINT(1) NOT NULL DEFAULT 0");
+} catch(Throwable $e) { error_log("No se pudieron preparar las copias privadas: ".$e->getMessage()); }
 $esAdmin=(($_SESSION["rol"]??"")==="admin");
 if(empty($_SESSION["csrf_token"]))$_SESSION["csrf_token"]=bin2hex(random_bytes(32));
 $error="";$destino=trim((string)($_GET["para"]??""));
@@ -30,11 +36,11 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
   if($ids){$marks=implode(",",array_fill(0,count($ids),"?"));if($esAdmin){$q=$conexion->prepare("DELETE FROM mensajes_visitantes WHERE id IN ($marks)");$q->execute($ids);}else{$q=$conexion->prepare("DELETE FROM mensajes_visitantes WHERE id IN ($marks) AND vendedor_id=? AND contacto IS NOT NULL AND TRIM(contacto)<>''");$q->execute(array_merge($ids,[$yo]));}}
   header("Location: mi_cuenta.php?tab=mensajes");exit;
  }
- if(($_POST["accion"]??"")==="eliminar_mensajes_chat"){
-  $ids=array_values(array_unique(array_filter(array_map("intval",$_POST["mensajes_chat_ids"]??[]),fn($v)=>$v>0)));
-  if($ids){$marks=implode(",",array_fill(0,count($ids),"?"));$q=$conexion->prepare("DELETE FROM mensajes WHERE id IN ($marks) AND (remitente_id=? OR destinatario_id=?)");$q->execute(array_merge($ids,[$yo,$yo]));}
-  $volverId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);header("Location: mi_cuenta.php?tab=mensajes".($volverId?"&conversacion=".$volverId:""));exit;
- }
+  if(($_POST["accion"]??"")==="eliminar_mensajes_chat"){
+   $ids=array_values(array_unique(array_filter(array_map("intval",$_POST["mensajes_chat_ids"]??[]),fn($v)=>$v>0)));
+   if($ids){$marks=implode(",",array_fill(0,count($ids),"?"));if($esAdmin){$q=$conexion->prepare("DELETE FROM mensajes WHERE id IN ($marks)");$q->execute($ids);}else{$q=$conexion->prepare("UPDATE mensajes SET oculto_remitente=CASE WHEN remitente_id=? THEN 1 ELSE oculto_remitente END, oculto_destinatario=CASE WHEN destinatario_id=? THEN 1 ELSE oculto_destinatario END WHERE id IN ($marks) AND (remitente_id=? OR destinatario_id=?)");$q->execute(array_merge([$yo,$yo],$ids,[$yo,$yo]));}}
+   $volverId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);header("Location: mi_cuenta.php?tab=mensajes".($volverId?"&conversacion=".$volverId:""));exit;
+  }
  if(($_POST["accion"]??"")==="eliminar_mensaje_anonimo"){
   if(!$esAdmin){http_response_code(403);exit("No tienes permiso para eliminar mensajes anónimos.");}
   $mensajeId=filter_var($_POST["mensaje_id"]??null,FILTER_VALIDATE_INT);
@@ -57,9 +63,12 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
   }
   header("Location: "."mi_cuenta.php?tab=productos_interes");exit;
  }
- if(($_POST["accion"]??"")==="eliminar_conversacion"){
-  $otroId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);
-  if($otroId&&$otroId!==$yo){
+  if(($_POST["accion"]??"")==="eliminar_conversacion"){
+   $otroId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);
+   if($otroId&&$otroId!==$yo){if($esAdmin){$q=$conexion->prepare("DELETE FROM mensajes WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");$q->execute([$yo,$otroId,$otroId,$yo]);}else{$q=$conexion->prepare("UPDATE mensajes SET oculto_remitente=CASE WHEN remitente_id=? THEN 1 ELSE oculto_remitente END, oculto_destinatario=CASE WHEN destinatario_id=? THEN 1 ELSE oculto_destinatario END WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");$q->execute([$yo,$yo,$yo,$otroId,$otroId,$yo]);}}
+   header("Location: mi_cuenta.php?tab=mensajes");exit;
+  }
+
    $q=$conexion->prepare("DELETE FROM mensajes WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");
    $q->execute([$yo,$otroId,$otroId,$yo]);
   }
@@ -76,8 +85,8 @@ try {
  if($destId&&$destId!==$yo){
   $q=$conexion->prepare("SELECT id,usuario FROM usuarios WHERE id=?");$q->execute([$destId]);$persona=$q->fetch(PDO::FETCH_ASSOC);
   if($persona){
-   $q=$conexion->prepare("UPDATE mensajes SET leido=1 WHERE remitente_id=? AND destinatario_id=?");$q->execute([$destId,$yo]);
-   $q=$conexion->prepare("SELECT m.*,a.usuario AS remitente,b.usuario AS destinatario FROM mensajes m JOIN usuarios a ON a.id=m.remitente_id JOIN usuarios b ON b.id=m.destinatario_id WHERE (m.remitente_id=? AND m.destinatario_id=?) OR (m.remitente_id=? AND m.destinatario_id=?) ORDER BY m.fecha_envio ASC");
+   $q=$conexion->prepare("UPDATE mensajes SET leido=1 WHERE remitente_id=? AND destinatario_id=? AND oculto_destinatario=0");$q->execute([$destId,$yo]);
+   $q=$conexion->prepare("SELECT m.*,a.usuario AS remitente,b.usuario AS destinatario FROM mensajes m JOIN usuarios a ON a.id=m.remitente_id JOIN usuarios b ON b.id=m.destinatario_id WHERE ((m.remitente_id=? AND m.destinatario_id=? AND m.oculto_remitente=0) OR (m.remitente_id=? AND m.destinatario_id=? AND m.oculto_destinatario=0)) ORDER BY m.fecha_envio ASC");
    $q->execute([$yo,$destId,$destId,$yo]);$chat=$q->fetchAll(PDO::FETCH_ASSOC);
   }
  }
@@ -87,7 +96,7 @@ try {
  $chat=[];$persona=null;
 }
 try {
- $contactos=$conexion->prepare("SELECT u.id,u.usuario,MAX(m.fecha_envio) AS ultimo,SUM(CASE WHEN m.destinatario_id=? AND m.leido=0 THEN 1 ELSE 0 END) AS no_leidos,COUNT(m.id) AS total_mensajes FROM usuarios u LEFT JOIN mensajes m ON ((m.remitente_id=u.id AND m.destinatario_id=?) OR (m.destinatario_id=u.id AND m.remitente_id=?)) WHERE u.id<>? GROUP BY u.id ORDER BY ultimo DESC,u.usuario");
+ $contactos=$conexion->prepare("SELECT u.id,u.usuario,MAX(m.fecha_envio) AS ultimo,SUM(CASE WHEN m.destinatario_id=? AND m.leido=0 THEN 1 ELSE 0 END) AS no_leidos,COUNT(m.id) AS total_mensajes FROM usuarios u LEFT JOIN mensajes m ON (((m.remitente_id=u.id AND m.destinatario_id=? AND m.oculto_destinatario=0) OR (m.destinatario_id=u.id AND m.remitente_id=? AND m.oculto_remitente=0))) WHERE u.id<>? GROUP BY u.id ORDER BY ultimo DESC,u.usuario");
  $contactos->execute([$yo,$yo,$yo,$yo]);$usuarios=$contactos->fetchAll(PDO::FETCH_ASSOC);
  foreach($usuarios as $u){if((int)$u["total_mensajes"]>0)$usuariosConChat[]=$u;else $usuariosSinChat[]=$u;}
 } catch(Throwable $e) {
@@ -95,7 +104,7 @@ try {
  $error="No se pudo cargar la lista de contactos. Comprueba la tabla de mensajes.";
 }
 try {
- $qNoLeidos=$conexion->prepare("SELECT COUNT(*) FROM mensajes WHERE destinatario_id=? AND leido=0");$qNoLeidos->execute([$yo]);$mensajesNoLeidos=(int)$qNoLeidos->fetchColumn();
+ $qNoLeidos=$conexion->prepare("SELECT COUNT(*) FROM mensajes WHERE destinatario_id=? AND leido=0 AND oculto_destinatario=0");$qNoLeidos->execute([$yo]);$mensajesNoLeidos=(int)$qNoLeidos->fetchColumn();
 } catch(Throwable $e) {
  error_log("Contador de mensajes de Mi cuenta: ".$e->getMessage());
 }
