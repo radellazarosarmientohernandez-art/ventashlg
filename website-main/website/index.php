@@ -128,9 +128,14 @@ if ($producto && $_SERVER["REQUEST_METHOD"] === "POST") {
         $ids = array_values(array_unique(array_filter(array_map("intval", $_POST["comentarios_ids"] ?? []), fn($v) => $v > 0)));
         if ($ids) {
             $marks = implode(",", array_fill(0, count($ids), "?"));
-            $conexion->prepare("DELETE FROM comentarios_respuestas WHERE comentario_id IN ($marks)")->execute($ids);
-            $st = $conexion->prepare("DELETE FROM comentarios WHERE id IN ($marks) AND producto_id = ?");
-            $st->execute(array_merge($ids, [(int)$producto["id"]]));
+            $validar = $conexion->prepare("SELECT id FROM comentarios WHERE id IN ($marks) AND producto_id = ?");
+            $validar->execute(array_merge($ids, [(int)$producto["id"]]));
+            $idsValidos = array_map("intval", $validar->fetchAll(PDO::FETCH_COLUMN));
+            if ($idsValidos) {
+                $marksValidos = implode(",", array_fill(0, count($idsValidos), "?"));
+                $conexion->prepare("DELETE FROM comentarios_respuestas WHERE comentario_id IN ($marksValidos)")->execute($idsValidos);
+                $conexion->prepare("DELETE FROM comentarios WHERE id IN ($marksValidos) AND producto_id = ?")->execute(array_merge($idsValidos, [(int)$producto["id"]]));
+            }
         }
         header("Location: index.php?id=".(int)$producto["id"]."#comentarios"); exit;
     } elseif ($accion === "eliminar_comentario") {
@@ -340,14 +345,14 @@ if ($producto) {
    <button class="boton" type="submit">Publicar comentario</button>
   </form>
   <?php if(!$comentarios): ?><p class="comentarios-vacios">Todavía no hay comentarios. Sé el primero en comentar.</p>
-  <?php else: ?><?php if($esAdmin): ?><form method="post" class="form-seleccion-multiple" onsubmit="return confirm('¿Eliminar los comentarios seleccionados? Esta acción no se puede deshacer.');"><input type="hidden" name="csrf_token" value="<?=h($csrf)?>"><input type="hidden" name="accion" value="eliminar_comentarios"><div class="acciones-seleccion"><label><input type="checkbox" id="seleccionar-todos-comentarios"> Seleccionar todos</label><button class="boton boton-peligro" type="submit">Eliminar seleccionados</button></div><?php endif; ?>
-   <div class="lista-comentarios"><?php foreach($comentarios as $comentario): ?><article class="comentario"><?php if($esAdmin): ?><label class="selector-elemento"><input type="checkbox" name="comentarios_ids[]" value="<?=(int)$comentario["id"]?>"> Seleccionar</label><?php endif; ?><div class="comentario-meta"><strong><?=h($comentario["nombre"] ?: "Anónimo")?></strong><time><?=h($comentario["fecha"])?></time></div><p><?=nl2br(h($comentario["comentario"]))?></p>
+  <?php else: ?><?php if($esAdmin): ?><div class="acciones-seleccion"><label><input type="checkbox" id="seleccionar-todos-comentarios"> Seleccionar todos</label><form id="form-eliminar-comentarios" method="post" class="form-seleccion-multiple" onsubmit="return confirm('¿Eliminar los comentarios seleccionados? Esta acción no se puede deshacer.');"><input type="hidden" name="csrf_token" value="<?=h($csrf)?>"><input type="hidden" name="accion" value="eliminar_comentarios"><button class="boton boton-peligro" type="submit">Eliminar seleccionados</button></form></div><?php endif; ?>
+   <div class="lista-comentarios"><?php foreach($comentarios as $comentario): ?><article class="comentario"><?php if($esAdmin): ?><label class="selector-elemento"><input type="checkbox" name="comentarios_ids[]" form="form-eliminar-comentarios" value="<?=(int)$comentario["id"]?>"> Seleccionar</label><?php endif; ?><div class="comentario-meta"><strong><?=h($comentario["nombre"] ?: "Anónimo")?></strong><time><?=h($comentario["fecha"])?></time></div><p><?=nl2br(h($comentario["comentario"]))?></p>
      <?php foreach(($respuestasPorComentario[(int)$comentario["id"]] ?? []) as $respuesta): ?>
       <div class="comentario-respuesta"><div class="comentario-meta"><strong><?=h($respuesta["nombre"] ?: $respuesta["usuario"] ?: "Usuario")?></strong><time><?=h($respuesta["fecha"])?></time></div><p><?=nl2br(h($respuesta["respuesta"]))?></p></div>
      <?php endforeach; ?>
      <?php if($autenticado): ?><form class="form-responder-comentario" method="post"><input type="hidden" name="csrf_token" value="<?=h($csrf)?>"><input type="hidden" name="accion" value="responder_comentario"><input type="hidden" name="comentario_id" value="<?=(int)$comentario["id"]?>"><label>Responder<textarea name="respuesta" rows="2" maxlength="2000" required placeholder="Escribe tu respuesta..."></textarea></label><button class="boton boton-secundario" type="submit">Enviar respuesta</button></form><?php else: ?><p class="nota-responder">Inicia sesión para responder a este comentario.</p><?php endif; ?>
     </article><?php endforeach; ?></div>
-    <?php if($esAdmin): ?></form><script>document.getElementById("seleccionar-todos-comentarios")?.addEventListener("change",function(){document.querySelectorAll('input[name="comentarios_ids[]"]').forEach(c=>c.checked=this.checked);});</script><?php endif; ?><?php endif; ?>
+    <?php if($esAdmin): ?><script>document.getElementById("seleccionar-todos-comentarios")?.addEventListener("change",function(){document.querySelectorAll('input[name="comentarios_ids[]"]').forEach(c=>c.checked=this.checked);});</script><?php endif; ?><?php endif; ?>
  </section>
 <?php elseif(!$errorCatalogo && !$producto): ?>
  <div class="catalogo-herramientas">
