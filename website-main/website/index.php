@@ -29,7 +29,7 @@ $precioMin = trim($_GET["precio_min"] ?? "");
 $precioMax = trim($_GET["precio_max"] ?? "");
 $orden = $_GET["orden"] ?? "recientes";
 // Paginación del catálogo: el total se calcula después de aplicar los filtros.
-$paginaSolicitada=max(1,(int)($_GET["pagina"]??1)); $productosPorPagina=20; $totalProductos=0; $totalPaginas=1; $paginaActual=1; $parametrosPaginacion=[];
+$paginaSolicitada=max(1,(int)($_GET["pagina"]??1)); $productosPorPagina=8; $totalProductos=0; $totalPaginas=1; $paginaActual=1; $parametrosPaginacion=[];
 $ordenes = [
  "recientes"=>"c.fecha_actualizacion DESC, c.id DESC",
  "antiguos"=>"c.fecha_actualizacion ASC, c.id ASC",
