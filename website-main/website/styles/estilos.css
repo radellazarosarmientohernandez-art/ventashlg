@@ -2337,3 +2337,62 @@ select,
  .acciones-mensaje-chat{gap:7px}
  .accion-mensaje-chat{width:30px;height:28px}
 }
+
+ 
+/* Acciones de cada mensaje a su derecha, en columna: responder, copiar y eliminar. */
+.lista-mensajes .burbuja-mensaje{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) 30px;
+ align-items:center;
+ column-gap:10px;
+ width:min( min(78%, 660px), 100%);
+ min-width:min(230px,100%);
+ max-width:100%;
+}
+.lista-mensajes .burbuja-mensaje.propio{
+ margin-left:auto;
+}
+.contenido-burbuja-mensaje{
+ min-width:0;
+ overflow-wrap:anywhere;
+}
+.lista-mensajes .acciones-mensaje-chat{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ margin:0;
+ padding:0;
+ border:0;
+}
+.lista-mensajes .acciones-mensaje-chat form{
+ display:flex;
+ margin:0;
+}
+.lista-mensajes .accion-mensaje-chat{
+ width:28px;
+ height:28px;
+ flex:0 0 28px;
+}
+.lista-mensajes .accion-mensaje-chat svg{
+ display:block;
+ width:15px;
+ height:15px;
+ fill:none;
+ stroke:currentColor;
+ stroke-width:1.8;
+ stroke-linecap:round;
+ stroke-linejoin:round;
+}
+@media(max-width:480px){
+ .lista-mensajes .burbuja-mensaje{
+  grid-template-columns:minmax(0,1fr) 28px;
+  column-gap:7px;
+  min-width:0;
+  width:100%;
+  padding:11px;
+ }
+ .lista-mensajes .acciones-mensaje-chat{gap:5px}
+ .lista-mensajes .accion-mensaje-chat{width:27px;height:27px;flex-basis:27px}
+}
