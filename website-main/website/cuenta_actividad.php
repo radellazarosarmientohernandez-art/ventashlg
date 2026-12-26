@@ -86,6 +86,23 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
    }
    header("Location: mi_cuenta.php?tab=mensajes&conversacion=".(int)$otroId);exit;
   }
+  // Envío de mensajes entre usuarios autenticados.
+  $destinatarioId=filter_var($_POST["destinatario_id"]??null,FILTER_VALIDATE_INT);
+  $textoMensaje=trim((string)($_POST["mensaje"]??""));
+  if(!$destinatarioId||$destinatarioId===$yo||$textoMensaje===""||longitudTexto($textoMensaje)>5000){
+   $error="Selecciona un destinatario y escribe un mensaje de hasta 5000 caracteres.";
+  }else{
+   $q=$conexion->prepare("SELECT id FROM usuarios WHERE id=?");
+   $q->execute([$destinatarioId]);
+   if(!$q->fetchColumn()){
+    $error="El usuario seleccionado no existe.";
+   }else{
+    $q=$conexion->prepare("INSERT INTO mensajes(remitente_id,destinatario_id,mensaje) VALUES(?,?,?)");
+    $q->execute([$yo,$destinatarioId,$textoMensaje]);
+    header("Location: mi_cuenta.php?tab=mensajes&conversacion=".$destinatarioId);exit;
+   }
+  }
+ }
  $destId=filter_var($_GET["conversacion"]??null,FILTER_VALIDATE_INT);
 $chat=[];$persona=null;$usuarios=[];$usuariosConChat=[];$usuariosSinChat=[];$mensajesNoLeidos=0;
 try {
