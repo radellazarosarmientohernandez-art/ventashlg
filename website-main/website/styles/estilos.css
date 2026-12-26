@@ -2388,3 +2388,68 @@ select,
  .lista-mensajes .acciones-mensaje-chat{gap:3px}
  .lista-mensajes .accion-mensaje-chat{width:22px;height:22px;min-height:22px;flex-basis:22px}
 }
+
+
+/* Cita visual en respuestas del chat, separada del texto nuevo. */
+.cita-mensaje-chat{
+ display:flex;
+ flex-direction:column;
+ gap:3px;
+ margin:0 0 7px;
+ padding:6px 9px;
+ border-left:3px solid #5d8dbb;
+ border-radius:4px;
+ background:#e8f0fa;
+ color:#52677e;
+ font-size:11px;
+ line-height:1.4;
+ overflow:hidden;
+}
+.cita-mensaje-chat strong{color:#315f88;font-size:10px}
+.cita-mensaje-chat span{
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:3;
+ overflow:hidden;
+ overflow-wrap:anywhere;
+ white-space:normal;
+}
+.vista-previa-cita{
+ display:flex;
+ flex-direction:column;
+ gap:4px;
+ margin:0;
+ padding:9px 12px;
+ border-left:3px solid #5d8dbb;
+ border-radius:6px;
+ background:#eaf1fa;
+ color:#52677e;
+}
+.vista-previa-cita[hidden]{display:none}
+.vista-previa-cita-cabecera{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ color:#315f88;
+ font-size:11px;
+}
+.vista-previa-cita-cabecera button{
+ width:24px;
+ min-height:24px;
+ height:24px;
+ margin:0;
+ padding:0;
+ color:#52677e;
+ background:transparent;
+ border:0;
+ font-size:19px;
+ line-height:1;
+}
+.vista-previa-cita p{
+ margin:0;
+ font-size:12px;
+ line-height:1.45;
+ overflow-wrap:anywhere;
+ white-space:pre-wrap;
+}
