@@ -1,110 +1,32 @@
 name: Deploy to InfinityFree
 
-# Synchronize the current main website with InfinityFree.
 on:
   push:
     branches:
       - main
     paths:
       - "website-main/website/**"
+      - "scripts/deploy_ftp.py"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 jobs:
   deploy:
-    name: Upload website to InfinityFree
+    name: Upload website with per-file FTP retries
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      # First attempt. Keep the step non-fatal so the retry steps can run.
-      - name: Deploy via FTP (attempt 1)
-        id: deploy1
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          timeout: 180000
-          security: loose
-          log-level: verbose
-          local-dir: ./website-main/website/
-          server-dir: /htdocs/
-          dangerous-clean-slate: false
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
+          python-version: "3.x"
 
-      - name: Wait before retry 1
-        if: steps.deploy1.outcome == 'failure'
-        run: sleep 20
-
-      # Retry once if the first upload failed.
-      - name: Deploy via FTP (retry 1)
-        id: deploy2
-        if: steps.deploy1.outcome == 'failure'
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          timeout: 180000
-          security: loose
-          log-level: verbose
-          local-dir: ./website-main/website/
-          server-dir: /htdocs/
-          dangerous-clean-slate: false
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-
-      - name: Wait before retry 2
-        if: steps.deploy2.outcome == 'failure'
-        run: sleep 30
-
-      # Final retry. Runs only if both earlier attempts failed.
-      - name: Deploy via FTP (retry 2)
-        id: deploy3
-        if: steps.deploy2.outcome == 'failure'
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          timeout: 180000
-          security: loose
-          log-level: verbose
-          local-dir: ./website-main/website/
-          server-dir: /htdocs/
-          dangerous-clean-slate: false
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-
-      # Mark the workflow as failed only if all three attempts failed.
-      - name: Verify deployment result
-        if: always()
+      - name: Deploy website over FTP
         env:
-          ATTEMPT_1: ${{ steps.deploy1.outcome }}
-          ATTEMPT_2: ${{ steps.deploy2.outcome }}
-          ATTEMPT_3: ${{ steps.deploy3.outcome }}
-        run: |
-          if [ "$ATTEMPT_1" = "success" ] || [ "$ATTEMPT_2" = "success" ] || [ "$ATTEMPT_3" = "success" ]; then
-            echo "FTP deployment completed successfully."
-          else
-            echo "FTP deployment failed after 3 attempts."
-            exit 1
-          fi
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PORT: "21"
+        run: python scripts/deploy_ftp.py
