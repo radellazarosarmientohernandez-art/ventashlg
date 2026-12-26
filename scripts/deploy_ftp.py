@@ -113,8 +113,10 @@ def remote_file_has_expected_size(ftp, relative_path, expected_size):
         ensure_remote_dir(ftp, "" if remote_dir == "." else remote_dir)
         remote_size = ftp.size(relative_path.name)
         return remote_size is not None and int(remote_size) == expected_size
-    except error_perm:
-        # Missing file or unsupported SIZE command: upload rather than risk skipping.
+    except Exception:
+        # Missing file, unsupported SIZE, or a transient FTP issue: upload rather
+        # than risk skipping. The upload routine will reconnect if needed.
+        close_quietly(ftp)
         return False
 
 
