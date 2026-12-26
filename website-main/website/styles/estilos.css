@@ -2293,3 +2293,47 @@ select,
         width: 100%;
     }
 }
+
+
+/* Acciones compactas por mensaje: eliminar, responder y copiar. */
+.acciones-mensaje-chat{
+ display:flex;
+ align-items:center;
+ justify-content:flex-end;
+ gap:5px;
+ margin-top:9px;
+ padding-top:7px;
+ border-top:1px solid rgba(110,140,175,.16);
+}
+.acciones-mensaje-chat form{display:inline-flex;margin:0}
+.accion-mensaje-chat{
+ display:inline-flex;
+ width:27px;
+ height:25px;
+ padding:0;
+ align-items:center;
+ justify-content:center;
+ color:#426487;
+ background:#edf3fa;
+ border:1px solid #d5e1ef;
+ border-radius:6px;
+ font:600 14px/1 sans-serif;
+ cursor:pointer;
+ transition:background .15s,border-color .15s,color .15s;
+}
+.accion-mensaje-chat:hover,
+.accion-mensaje-chat.copiado{
+ color:#174b7c;
+ background:#dceafa;
+ border-color:#a9c5e1;
+}
+.accion-mensaje-chat.accion-eliminar-mensaje{color:#9b5260}
+.accion-mensaje-chat.accion-eliminar-mensaje:hover{
+ color:#8b263b;
+ background:#fbecef;
+ border-color:#e8bdc6;
+}
+@media(max-width:480px){
+ .acciones-mensaje-chat{gap:7px}
+ .accion-mensaje-chat{width:30px;height:28px}
+}
