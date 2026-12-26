@@ -218,12 +218,15 @@ if ($producto) {
 <?php elseif($producto): ?>
  <nav class="migas"><a href="index.php">Todos los productos</a><span>/</span><?=h($producto["titulo"])?></nav>
  <article class="detalle-contenido">
-  <div class="detalle-cabecera"><div><span class="etiqueta">Producto #<?= (int)$producto["id"] ?></span>
-   <h1><?=h($producto["titulo"])?></h1><p class="precio-detalle">Precio: <?=number_format((float)$producto["precio"],2,",",".")?></p>
-   <p class="autor-contenido">Publicado por <?php if(!empty($producto["usuario_id"])): ?><a href="vendedor.php?id=<?=(int)$producto["usuario_id"]?>"><?=h($producto["autor"] ?: "Ver vendedor")?></a><?php else: ?><?=h($producto["autor"] ?: "Usuario")?><?php endif; ?></p>
-   <p class="contador-interes-producto"><?= $totalInteresados === 1 ? "Interesa a 1 persona" : "Interesa a ".number_format($totalInteresados,0,",",".")." personas" ?></p></div>
-   <div class="acciones-contenido"><a class="boton boton-secundario" href="vendedor.php?id=<?=(int)$producto["usuario_id"]?>">Ver información del vendedor</a>
-   <a class="boton boton-secundario" href="index.php">Volver al catálogo</a></div></div>
+  <div class="detalle-cabecera">
+   <div class="detalle-cabecera-info"><span class="etiqueta">Producto #<?= (int)$producto["id"] ?></span>
+    <h1><?=h($producto["titulo"])?></h1><p class="precio-detalle">Precio: <?=number_format((float)$producto["precio"],2,",",".")?></p>
+    <p class="autor-contenido">Publicado por <?php if(!empty($producto["usuario_id"])): ?><a href="vendedor.php?id=<?=(int)$producto["usuario_id"]?>"><?=h($producto["autor"] ?: "Ver vendedor")?></a><?php else: ?><?=h($producto["autor"] ?: "Usuario")?><?php endif; ?></p>
+    <p class="contador-interes-producto"><?= $totalInteresados === 1 ? "Interesa a 1 persona" : "Interesa a ".number_format($totalInteresados,0,",",".")." personas" ?></p>
+    <div class="detalle-accion-vendedor"><a class="boton boton-secundario" href="vendedor.php?id=<?=(int)$producto["usuario_id"]?>">Ver información del vendedor</a></div>
+   </div>
+   <div class="detalle-accion-catalogo"><a class="boton boton-secundario" href="index.php">Volver al catálogo</a></div>
+  </div>
   <?php if($imagenes): ?><div class="galeria"><?php foreach($imagenes as $imagen): ?>
    <a class="imagen-galeria" href="uploads/<?=rawurlencode(basename($imagen))?>" target="_blank" rel="noopener"><img src="uploads/<?=rawurlencode(basename($imagen))?>" alt="<?=h($producto["titulo"])?>" loading="lazy" decoding="async"></a>
   <?php endforeach; ?></div><?php else: ?><div class="sin-imagen">Este producto todavía no tiene imágenes.</div><?php endif; ?>
