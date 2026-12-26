@@ -439,7 +439,7 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
             </form>
         </details>
         <?php if ($esAdmin): ?>
-            <form method="POST" action="generar_miniaturas.php" onsubmit="return confirm('Se crearán copias pequeñas para las previsualizaciones. Las fotografías originales no se modificarán. ¿Continuar?');" class="acciones-formulario">
+            <form method="POST" action="generar_miniaturas.php" onsubmit="return confirm('Se regenerarán las miniaturas con un tamaño reducido. Las fotografías originales no se modificarán. ¿Continuar?');" class="acciones-formulario">
                 <input type="hidden" name="csrf_token" value="<?= h($_SESSION["csrf_token"]) ?>">
                 <button class="boton boton-secundario" type="submit">Generar miniaturas del catálogo</button>
                 <small>Crea versiones WebP reducidas sin modificar las fotografías originales.</small>
