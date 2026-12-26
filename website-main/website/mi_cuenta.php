@@ -437,6 +437,7 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
                 <input id="nombre_completo" name="nombre_completo" maxlength="150" value="<?= h($perfil["nombre_completo"]) ?>">
                 <label for="foto_perfil">Cambiar foto de perfil</label>
                 <input id="foto_perfil" class="input-archivo" name="foto_perfil" type="file" accept="image/jpeg,image/png,image/webp">
+                <div id="previsualizacion-foto-perfil" class="previsualizacion-imagenes" aria-live="polite" hidden></div>
                 <small>JPG, PNG o WEBP. Máximo 3 MB.</small>
                 <label for="correo">Correo electrónico</label>
                 <input id="correo" name="correo" type="email" maxlength="190" value="<?= h($perfil["correo"]) ?>">
@@ -544,6 +545,35 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
   zona.appendChild(rejilla); zona.hidden=rejilla.children.length===0;
  });
  window.addEventListener("beforeunload",()=>urls.forEach(url=>URL.revokeObjectURL(url)));
+})();
+
+(function(){
+ const campo=document.getElementById("foto_perfil");
+ const zona=document.getElementById("previsualizacion-foto-perfil");
+ if(!campo||!zona)return;
+ let urlActual=null;
+ campo.addEventListener("change",function(){
+  if(urlActual){URL.revokeObjectURL(urlActual);urlActual=null;}
+  zona.replaceChildren();
+  const archivo=campo.files&&campo.files[0];
+  if(!archivo){zona.hidden=true;return;}
+  if(!archivo.type.startsWith("image/")){zona.hidden=true;return;}
+  urlActual=URL.createObjectURL(archivo);
+  const tarjeta=document.createElement("div");
+  tarjeta.className="previsualizacion-imagen";
+  const img=document.createElement("img");
+  img.src=urlActual;
+  img.alt="Vista previa de la nueva foto de perfil";
+  img.className="miniatura-imagen";
+  const nombre=document.createElement("small");
+  nombre.textContent=archivo.name;
+  tarjeta.append(img,nombre);
+  zona.append(tarjeta);
+  zona.hidden=false;
+ });
+ window.addEventListener("beforeunload",function(){
+  if(urlActual)URL.revokeObjectURL(urlActual);
+ });
 })();
 </script>
 </body>
