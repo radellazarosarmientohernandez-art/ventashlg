@@ -2155,3 +2155,48 @@ select,
  .interes-producto-detalle .notificacion-meta{display:block}
  .interes-producto-detalle .notificacion-meta time{display:block;margin:5px 0 0}
 }
+
+/* Ficha del producto: mostrar la fotografía completa y permitir desplazamiento. */
+.detalle-contenido .galeria {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    align-items: start;
+    gap: 18px;
+    width: 100%;
+}
+.detalle-contenido .imagen-galeria {
+    display: flex;
+    width: 100%;
+    height: min(78vh, 900px);
+    min-height: 360px;
+    overflow: auto;
+    align-items: flex-start;
+    justify-content: center;
+    background: #edf3fa;
+    border: 1px solid #d8e3f0;
+    border-radius: 8px;
+    scrollbar-width: auto;
+    overscroll-behavior: contain;
+}
+.detalle-contenido .imagen-galeria img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    max-height: none;
+    object-fit: contain;
+    object-position: top center;
+    transition: none;
+}
+.detalle-contenido .imagen-galeria:hover img {
+    transform: none;
+}
+@media (max-width: 700px) {
+    .detalle-contenido .galeria {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .detalle-contenido .imagen-galeria {
+        height: 76vh;
+        min-height: 300px;
+    }
+}
