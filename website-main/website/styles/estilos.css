@@ -2237,3 +2237,59 @@ select,
         text-align: center;
     }
 }
+
+
+/* Respuestas a comentarios */
+.comentario-respuesta {
+    margin: 12px 0 8px 24px;
+    padding: 12px 15px;
+    border-left: 3px solid #9bb8d8;
+    border-radius: 4px;
+    background: #f1f5fa;
+}
+.comentario-respuesta p {
+    margin: 7px 0 0;
+}
+.form-responder-comentario {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 14px 0 0 24px;
+}
+.form-responder-comentario label {
+    width: 100%;
+}
+.form-responder-comentario textarea {
+    width: 100%;
+    min-height: 58px;
+    resize: vertical;
+}
+.form-responder-comentario .boton {
+    align-self: flex-start;
+}
+.nota-responder {
+    margin: 12px 0 0 24px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.acciones-seleccion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.acciones-seleccion form {
+    margin: 0;
+}
+@media (max-width: 600px) {
+    .comentario-respuesta,
+    .form-responder-comentario,
+    .nota-responder {
+        margin-left: 10px;
+    }
+    .form-responder-comentario .boton {
+        width: 100%;
+    }
+}
