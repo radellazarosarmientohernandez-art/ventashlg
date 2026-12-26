@@ -2529,3 +2529,31 @@ select,
  }
 }
 
+/* Galería de producto: pares horizontales solo para fotos con dimensiones iguales. */
+.detalle-contenido .galeria{
+ display:flex;
+ flex-direction:column;
+ align-items:stretch;
+ gap:18px;
+}
+.detalle-contenido .galeria-par{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:start;
+ gap:18px;
+ width:100%;
+}
+.detalle-contenido .galeria-individual{
+ display:block;
+ width:100%;
+}
+.detalle-contenido .galeria-par .imagen-galeria,
+.detalle-contenido .galeria-individual .imagen-galeria{
+ min-width:0;
+}
+@media(max-width:700px){
+ .detalle-contenido .galeria-par{
+  grid-template-columns:minmax(0,1fr);
+ }
+}
+
