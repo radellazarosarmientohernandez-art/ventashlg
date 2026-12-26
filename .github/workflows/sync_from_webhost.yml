@@ -1,0 +1,42 @@
+name: Sync repository from InfinityFree
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Download live website into repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Download /htdocs into website folder
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PORT: "21"
+        run: python scripts/sync_from_webhost.py
+
+      - name: Commit synchronized website files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A website-main/website
+          if git diff --cached --quiet; then
+            echo "Repository website folder already matches InfinityFree."
+          else
+            git commit -m "Sync website folder from live InfinityFree host"
+            git push origin HEAD:main
+          fi
