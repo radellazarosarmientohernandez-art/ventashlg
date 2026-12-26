@@ -2339,62 +2339,52 @@ select,
 }
 
  
-/* Acciones de cada mensaje a su derecha, en columna: responder, copiar y eliminar. */
+/* Acciones compactas a la derecha: reducen la altura total de cada burbuja. */
 .lista-mensajes .burbuja-mensaje{
  display:grid;
- grid-template-columns:minmax(0,1fr) 26px;
+ grid-template-columns:minmax(0,1fr) 22px;
  align-items:center;
- column-gap:8px;
+ column-gap:6px;
  width:fit-content;
  min-width:0;
  max-width:min(62%, 480px);
- padding:10px 12px;
+ padding:7px 9px;
 }
-.lista-mensajes .burbuja-mensaje.propio{
- margin-left:auto;
-}
-.contenido-burbuja-mensaje{
- min-width:0;
- overflow-wrap:anywhere;
-}
+.lista-mensajes .burbuja-mensaje.propio{margin-left:auto}
+.contenido-burbuja-mensaje{min-width:0;overflow-wrap:anywhere}
+.lista-mensajes .texto-mensaje-chat{margin:3px 0 5px;font-size:13px;line-height:1.45}
+.lista-mensajes .contenido-burbuja-mensaje small{margin-top:2px;font-size:10px}
 .lista-mensajes .acciones-mensaje-chat{
  display:flex;
  flex-direction:column;
  align-items:center;
  justify-content:center;
- gap:6px;
+ gap:3px;
  margin:0;
  padding:0;
  border:0;
 }
-.lista-mensajes .acciones-mensaje-chat form{
- display:flex;
- margin:0;
-}
+.lista-mensajes .acciones-mensaje-chat form{display:flex;margin:0}
 .lista-mensajes .accion-mensaje-chat{
- width:28px;
- height:28px;
- flex:0 0 28px;
+ width:22px;
+ height:22px;
+ min-height:22px;
+ flex:0 0 22px;
+ padding:0;
+ margin:0;
+ border-radius:5px;
+ font-size:12px;
 }
-.lista-mensajes .accion-mensaje-chat svg{
- display:block;
- width:15px;
- height:15px;
- fill:none;
- stroke:currentColor;
- stroke-width:1.8;
- stroke-linecap:round;
- stroke-linejoin:round;
-}
+.lista-mensajes .accion-mensaje-chat svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:480px){
  .lista-mensajes .burbuja-mensaje{
-  grid-template-columns:minmax(0,1fr) 26px;
-  column-gap:7px;
+  grid-template-columns:minmax(0,1fr) 22px;
+  column-gap:5px;
   min-width:0;
   width:fit-content;
   max-width:92%;
-  padding:9px 10px;
+  padding:7px 8px;
  }
- .lista-mensajes .acciones-mensaje-chat{gap:5px}
- .lista-mensajes .accion-mensaje-chat{width:27px;height:27px;flex-basis:27px}
+ .lista-mensajes .acciones-mensaje-chat{gap:3px}
+ .lista-mensajes .accion-mensaje-chat{width:22px;height:22px;min-height:22px;flex-basis:22px}
 }
