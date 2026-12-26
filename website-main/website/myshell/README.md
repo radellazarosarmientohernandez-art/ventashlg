@@ -1,26 +1,33 @@
 # MyShell para VentasHLG
 
-Módulo independiente de administración de clientes. No modifica el catálogo ni las cuentas.
+Módulo independiente de administración de clientes. La comunicación entre el cliente Python y el alojamiento se realiza mediante FTPS y archivos de texto plano. No utiliza la API HTTP ni JSON, y no necesita una tabla MySQL para registrar clientes.
 
-## Instalación
+## Estructura
 
-1. Ejecuta `schema.sql` en la base de datos de VentasHLG.
-2. Copia `../private/myshell_config.example.php` como `../private/myshell_config.php`.
-3. Genera una clave aleatoria de al menos 32 caracteres y configúrala en `api_key`. Usa la misma clave en `conf.ini` del cliente Python.
-4. Accede a `/myshell/` con una cuenta cuyo rol sea `admin`.
+En `myshell/clientes/IDENTIFICADOR/` se mantienen:
 
-El archivo real `myshell_config.php` no debe subirse al repositorio. La carpeta `private` está protegida por el servidor web.
+- `cmd.txt`: tarea pendiente que escribe el administrador y consume el cliente.
+- `output.txt`: resultados acumulados del cliente.
+- `name.txt`: nombre descriptivo asignado exclusivamente por el administrador.
+- `.htaccess`: impide descargar estos archivos directamente por HTTP.
 
-## API del cliente
+El programa Python crea el directorio y los archivos de comunicación al conectarse por FTP. El panel PHP administra los mismos archivos en el sistema de archivos del alojamiento.
 
-Todas las peticiones usan HTTPS, POST JSON y el encabezado `X-MyShell-Key`.
+## Configuración del cliente
 
-- `register`: registra el identificador si aún no existe. El cliente solo envía `id_cliente`.
-- `poll`: obtiene y consume una tarea pendiente.
-- `output`: concatena la nueva salida al log existente.
+En `client/conf.ini` del repositorio TMP configura `FTP_HOST`, `FTP_USER`, `FTP_PASSWORD`, `FTP_PORT` y, si fuera necesario, `FTP_REMOTE_DIR`. No subas `conf.ini` a GitHub.
 
-El panel permite asignar nombres, seleccionar clientes, enviar tareas de diagnóstico permitidas, consultar el log automáticamente y limpiar el log individual o todos los logs.
+Se recomienda FTPS explícito (`FTP_TLS = true`). La ruta remota predeterminada es `myshell/clientes`, relativa al directorio inicial de la cuenta FTP.
 
-## Tareas disponibles
+## Panel
 
-La lista está limitada deliberadamente a `status`, `hostname`, `uptime` y `disk_usage`. No se admiten comandos arbitrarios del sistema.
+Accede a `/myshell/` con una cuenta cuyo rol sea `admin`. Desde allí puedes asignar nombres, enviar tareas permitidas, consultar el registro automáticamente y limpiar registros.
+
+## Tareas permitidas
+
+- `status`
+- `hostname`
+- `uptime`
+- `disk_usage`
+
+No se admiten comandos arbitrarios del sistema.
