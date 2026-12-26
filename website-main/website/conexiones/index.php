@@ -3,8 +3,25 @@ declare(strict_types=1);
 session_start();
 require_once __DIR__ . '/config.php';
 
-// Registra la conexión HTTP observada por el servidor. No se confía en
-// X-Forwarded-For porque puede ser falsificado si no hay proxy confiable.
+// Cada navegador recibe un identificador aleatorio propio. Solo se almacena
+// su hash en MySQL; no se usa la IP como identificador porque puede cambiar
+// o ser compartida por varios clientes.
+$cookieName = 'ventashlg_conexiones_id';
+$visitorToken = (string)($_COOKIE[$cookieName] ?? '');
+if (!preg_match('/^[a-f0-9]{64}$/', $visitorToken)) {
+    $visitorToken = bin2hex(random_bytes(32));
+    setcookie($cookieName, $visitorToken, [
+        'expires' => time() + (365 * 24 * 60 * 60),
+        'path' => '/conexiones/',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+$visitorId = hash('sha256', $visitorToken);
+
+// Datos de la conexión que el servidor observa. No se confía en cabeceras
+// X-Forwarded-For enviadas por el navegador.
 $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
     $ip = '0.0.0.0';
@@ -22,10 +39,12 @@ $userAgent = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 2000);
 
 try {
     $insert = $pdo->prepare(
-        'INSERT INTO conexiones_prueba (ip_publica, hostname, puerto_origen, fecha_hora, navegador)
-         VALUES (:ip, :hostname, :port, UTC_TIMESTAMP(), :agent)'
+        'INSERT INTO conexiones_prueba
+         (visitor_id, ip_publica, hostname, puerto_origen, fecha_hora, navegador)
+         VALUES (:visitor, :ip, :hostname, :port, UTC_TIMESTAMP(), :agent)'
     );
     $insert->execute([
+        ':visitor' => $visitorId,
         ':ip' => $ip,
         ':hostname' => $hostname,
         ':port' => $port,
@@ -38,17 +57,31 @@ try {
 }
 
 $esAdmin = isset($_SESSION['usuario_id']) && (($_SESSION['rol'] ?? '') === 'admin');
-$registros = [];
-$total = 0;
+if ($esAdmin && empty($_SESSION['csrf_conexiones'])) {
+    $_SESSION['csrf_conexiones'] = bin2hex(random_bytes(32));
+}
+
+$totalStmt = $esAdmin
+    ? $pdo->query('SELECT COUNT(*) FROM conexiones_prueba')
+    : $pdo->prepare('SELECT COUNT(*) FROM conexiones_prueba WHERE visitor_id = :visitor');
+if (!$esAdmin) {
+    $totalStmt->execute([':visitor' => $visitorId]);
+}
+$total = (int)$totalStmt->fetchColumn();
+
 if ($esAdmin) {
-    if (empty($_SESSION['csrf_conexiones'])) {
-        $_SESSION['csrf_conexiones'] = bin2hex(random_bytes(32));
-    }
-    $total = (int)$pdo->query('SELECT COUNT(*) FROM conexiones_prueba')->fetchColumn();
     $registros = $pdo->query(
         'SELECT id, ip_publica, hostname, puerto_origen, fecha_hora, navegador
          FROM conexiones_prueba ORDER BY id DESC LIMIT 100'
     )->fetchAll();
+} else {
+    $stmt = $pdo->prepare(
+        'SELECT id, ip_publica, hostname, puerto_origen, fecha_hora, navegador
+         FROM conexiones_prueba WHERE visitor_id = :visitor
+         ORDER BY id DESC LIMIT 100'
+    );
+    $stmt->execute([':visitor' => $visitorId]);
+    $registros = $stmt->fetchAll();
 }
 ?>
 <!doctype html>
@@ -56,13 +89,13 @@ if ($esAdmin) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prueba de conexión - VentasHLG</title>
+<title>Mis conexiones - VentasHLG</title>
 <style>
 :root{color-scheme:light;--azul:#174b78;--fondo:#f2f6fa;--borde:#d8e2ec}
 *{box-sizing:border-box}body{margin:0;background:var(--fondo);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#203246}
 main{max-width:1100px;margin:36px auto;padding:0 18px}.panel{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:24px;margin-bottom:20px;box-shadow:0 4px 18px #193b5910}
 h1{margin:0 0 8px;color:var(--azul);font-size:26px}h2{font-size:19px;margin:0 0 14px}
-.muted{color:#64748b}.ok{color:#17633b;font-weight:600}.scroll{overflow-x:auto}
+.muted{color:#64748b}.scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--borde);vertical-align:top}th{background:#f5f8fb;color:#42566b;font-size:13px}
 button{background:var(--azul);color:#fff;border:0;border-radius:7px;padding:10px 16px;font:inherit;cursor:pointer}button.danger{background:#a52d36}
 code{overflow-wrap:anywhere}.agent{max-width:280px;overflow-wrap:anywhere;font-size:12px}
@@ -72,25 +105,29 @@ code{overflow-wrap:anywhere}.agent{max-width:280px;overflow-wrap:anywhere;font-s
 <body>
 <main>
 <section class="panel">
-<h1>Prueba de conexión pública</h1>
-<p class="ok">La conexión se registró correctamente.</p>
-<p>Esta página registra la dirección IP que ve el servidor, el nombre obtenido por DNS inverso (si existe), el puerto TCP de origen observado, la fecha y el navegador.</p>
-<p class="muted">El puerto mostrado es el puerto de origen de esta conexión TCP después del NAT. No es necesariamente el puerto local del dispositivo y esta página no mide puertos UDP.</p>
-<?php if (!$esAdmin): ?>
-<p class="muted">Los registros solo pueden consultarse desde una sesión de administrador de VentasHLG.</p>
-<?php else: ?>
-<p><strong>Registros almacenados:</strong> <?= $total ?>. Se muestran los últimos 100.</p>
-<?php endif; ?>
-</section>
+<h1><?= $esAdmin ? 'Registro general de conexiones' : 'Mis conexiones' ?></h1>
+<p>Este acceso se ha registrado automáticamente.</p>
+<p class="muted">
 <?php if ($esAdmin): ?>
+Has iniciado sesión como administrador de VentasHLG. Puedes consultar todos los accesos y vaciar el registro.
+<?php else: ?>
+Aquí solo se muestran los accesos asociados a este navegador. Si borras sus cookies o utilizas otro navegador o dispositivo, se creará un identificador distinto.
+<?php endif; ?>
+</p>
+<p><strong><?= $esAdmin ? 'Total de accesos registrados:' : 'Tus accesos registrados:' ?></strong> <?= $total ?>. Se muestran los últimos 100.</p>
+</section>
 <section class="panel">
+<?php if ($esAdmin): ?>
 <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-<h2>Conexiones registradas</h2>
+<h2>Todos los accesos</h2>
 <form method="post" action="resetear.php" onsubmit="return confirm('¿Vaciar todos los registros de conexiones? Esta acción no se puede deshacer.');">
 <input type="hidden" name="csrf_token" value="<?= conexiones_h($_SESSION['csrf_conexiones']) ?>">
-<button class="danger" type="submit">Resetear registros</button>
+<button class="danger" type="submit">Vaciar registro completo</button>
 </form>
 </div>
+<?php else: ?>
+<h2>Historial de este navegador</h2>
+<?php endif; ?>
 <div class="scroll"><table>
 <thead><tr><th>Fecha y hora (UTC)</th><th>IP pública</th><th>Hostname inverso</th><th>Puerto TCP</th><th>Navegador</th></tr></thead>
 <tbody>
@@ -103,10 +140,9 @@ code{overflow-wrap:anywhere}.agent{max-width:280px;overflow-wrap:anywhere;font-s
 <td class="agent"><?= conexiones_h((string)($r['navegador'] ?? '')) ?></td>
 </tr>
 <?php endforeach; ?>
-<?php if (!$registros): ?><tr><td colspan="5">Todavía no hay registros.</td></tr><?php endif; ?>
+<?php if (!$registros): ?><tr><td colspan="5">Todavía no hay accesos registrados desde este navegador.</td></tr><?php endif; ?>
 </tbody></table></div>
 </section>
-<?php endif; ?>
 <p class="muted"><a href="../index.php">Volver a VentasHLG</a></p>
 </main>
 </body>
