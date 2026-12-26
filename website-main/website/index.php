@@ -8,6 +8,7 @@ if (isset($_SESSION["usuario_id"], $_SESSION["usuario"])) {
     header("Expires: 0");
 }
 require_once "conexion.php";
+require_once "miniaturas_utils.php";
 function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8"); }
 function inicialUsuario($usuario) {
     $usuario = (string)$usuario;
@@ -224,7 +225,7 @@ if ($producto) {
    <div class="acciones-contenido"><a class="boton boton-secundario" href="vendedor.php?id=<?=(int)$producto["usuario_id"]?>">Ver información del vendedor</a>
    <a class="boton boton-secundario" href="index.php">Volver al catálogo</a></div></div>
   <?php if($imagenes): ?><div class="galeria"><?php foreach($imagenes as $imagen): ?>
-   <a class="imagen-galeria" href="uploads/<?=rawurlencode(basename($imagen))?>" target="_blank" rel="noopener"><img src="uploads/<?=rawurlencode(basename($imagen))?>" alt="<?=h($producto["titulo"])?>"></a>
+   <a class="imagen-galeria" href="uploads/<?=rawurlencode(basename($imagen))?>" target="_blank" rel="noopener"><img src="uploads/<?=rawurlencode(basename($imagen))?>" alt="<?=h($producto["titulo"])?>" loading="lazy" decoding="async"></a>
   <?php endforeach; ?></div><?php else: ?><div class="sin-imagen">Este producto todavía no tiene imágenes.</div><?php endif; ?>
   <div class="descripcion-detalle"><?=nl2br(h($producto["descripcion"]))?></div>
   <p class="fecha-contenido">Publicado / actualizado: <?=h($producto["fecha_actualizacion"])?></p>
@@ -314,7 +315,7 @@ if ($producto) {
  <?php else: ?>
   <div class="rejilla-contenidos"><?php foreach($productos as $item): ?>
    <div class="contenedor-tarjeta"><a class="tarjeta-contenido" href="index.php?id=<?=(int)$item["id"]?>">
-    <?php if($item["portada"]): ?><img class="portada-tarjeta" src="uploads/<?=rawurlencode(basename($item["portada"]))?>" alt="<?=h($item["titulo"])?>">
+    <?php if($item["portada"]): ?><img class="portada-tarjeta" src="<?= h(urlMiniaturaProducto($item["portada"])) ?>" alt="<?=h($item["titulo"])?>" loading="lazy" decoding="async">
     <?php else: ?><div class="portada-sin-imagen">Sin imagen</div><?php endif; ?>
     <div class="tarjeta-cuerpo tarjeta-producto"><h2><?=h($item["titulo"])?></h2><strong class="precio-producto"><?=number_format((float)$item["precio"],2,",",".")?></strong></div>
    </a></div>

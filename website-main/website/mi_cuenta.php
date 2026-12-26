@@ -3,6 +3,7 @@ ob_start();
 session_start();
 require_once "conexion.php";
 require_once "imagen_utils.php";
+require_once "miniaturas_utils.php";
 require_once __DIR__ . "/includes/notificaciones_correo.php";
 
 if (!isset($_SESSION["usuario_id"], $_SESSION["usuario"])) {
@@ -119,10 +120,11 @@ function guardarArchivosImagen($archivos) {
     $guardados = [];
     foreach ($archivos as $archivo) {
         $ruta = __DIR__ . "/uploads/" . $archivo["nombre"];
-        if (!optimizarImagen($archivo["temporal"], $ruta, $archivo["mime"])
-            && !move_uploaded_file($archivo["temporal"], $ruta)) {
+        // El original se guarda intacto; la miniatura se genera en otro archivo.
+        if (!move_uploaded_file($archivo["temporal"], $ruta)) {
             throw new RuntimeException("No se pudo guardar una imagen en uploads.");
         }
+        generarMiniaturaProducto($ruta, $archivo["nombre"]);
         $guardados[] = $archivo["nombre"];
     }
     return $guardados;
@@ -135,6 +137,7 @@ function borrarImagenesNoReferenciadas(PDO $db, $nombres) {
         if ((int)$q->fetchColumn() === 0) {
             $ruta = __DIR__ . "/uploads/" . basename($nombre);
             if (is_file($ruta)) unlink($ruta);
+            borrarMiniaturaProducto($nombre);
         }
     }
 }
@@ -436,10 +439,10 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
             </form>
         </details>
         <?php if ($esAdmin): ?>
-            <form method="POST" action="optimizar_imagenes.php" onsubmit="return confirm('Se optimizarán las imágenes de todos los productos. Los nombres y las referencias se conservarán. ¿Continuar?');" class="acciones-formulario">
+            <form method="POST" action="generar_miniaturas.php" onsubmit="return confirm('Se crearán copias pequeñas para las previsualizaciones. Las fotografías originales no se modificarán. ¿Continuar?');" class="acciones-formulario">
                 <input type="hidden" name="csrf_token" value="<?= h($_SESSION["csrf_token"]) ?>">
-                <button class="boton boton-secundario" type="submit">Optimizar imágenes existentes</button>
-                <small>Reduce el peso de las imágenes grandes sin cambiar sus nombres.</small>
+                <button class="boton boton-secundario" type="submit">Generar miniaturas del catálogo</button>
+                <small>Crea versiones WebP reducidas sin modificar las fotografías originales.</small>
             </form>
         <?php endif; ?>
     </section>
@@ -467,7 +470,7 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
                         <div class="imagenes-edicion">
                             <?php foreach ($imagenesEditar as $imagen): ?>
                                 <label class="imagen-edicion" for="quitar-<?= (int)$imagen["id"] ?>">
-                                    <img src="uploads/<?= rawurlencode(basename($imagen["imagen"])) ?>" alt="">
+                                    <img src="<?= h(urlMiniaturaProducto($imagen["imagen"])) ?>" alt="" loading="lazy" decoding="async">
                                     <span><input id="quitar-<?= (int)$imagen["id"] ?>" type="checkbox" name="quitar_imagenes[]" value="<?= (int)$imagen["id"] ?>"> Quitar imagen</span>
                                 </label>
                             <?php endforeach; ?>
@@ -496,7 +499,7 @@ if ($tabCuenta === "productos" || $mostrarFormulario) {
                     <div class="contenedor-tarjeta">
                         <label class="selector-tarjeta"><input type="checkbox" name="contenidos_ids[]" value="<?= (int)$item["id"] ?>"> Seleccionar</label>
                         <a class="tarjeta-contenido" href="index.php?id=<?= (int)$item["id"] ?>">
-                            <?php if ($item["portada"]): ?><img class="portada-tarjeta" src="uploads/<?= rawurlencode(basename($item["portada"])) ?>" alt="<?= h($item["titulo"]) ?>"><?php else: ?><div class="portada-sin-imagen">Sin imagen</div><?php endif; ?>
+                            <?php if ($item["portada"]): ?><img class="portada-tarjeta" src="<?= h(urlMiniaturaProducto($item["portada"])) ?>" alt="<?= h($item["titulo"]) ?>" loading="lazy" decoding="async"><?php else: ?><div class="portada-sin-imagen">Sin imagen</div><?php endif; ?>
                             <div class="tarjeta-cuerpo"><h2><?= h($item["titulo"]) ?></h2><strong class="precio-producto"><?= number_format((float)$item["precio"],2,",",".") ?></strong><span class="contador-interesados-tarjeta"><?= (int)$item["total_interesados"] ?> interesado(s)</span><?php if ($esAdmin): ?><span class="tarjeta-pie">Vendedor: <?= h($item["autor"] ?? "Sin vendedor") ?></span><?php endif; ?></div>
                         </a>
                         <div class="acciones-tarjeta"><a class="boton boton-secundario" href="mi_cuenta.php?tab=productos&editar=<?= (int)$item["id"] ?>">Editar</a></div>

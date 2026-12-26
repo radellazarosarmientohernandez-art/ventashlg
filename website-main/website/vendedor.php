@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once "conexion.php";
+require_once "miniaturas_utils.php";
 function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8"); }
 function inicialUsuario($usuario) {
     $usuario = (string)$usuario;
@@ -59,7 +60,7 @@ $esPropio = $autenticado && $vendedor && (int)$_SESSION["usuario_id"] === (int)$
 <?php if(!$productos): ?><section class="estado-vacio"><p>Este vendedor todavía no tiene productos publicados.</p></section>
 <?php else: ?><div class="rejilla-contenidos"><?php foreach($productos as $item): ?>
 <div class="contenedor-tarjeta"><a class="tarjeta-contenido" href="index.php?id=<?=(int)$item["id"]?>">
-<?php if($item["portada"]): ?><img class="portada-tarjeta" src="uploads/<?=rawurlencode(basename($item["portada"]))?>" alt="<?=h($item["titulo"])?>">
+<?php if($item["portada"]): ?><img class="portada-tarjeta" src="<?= h(urlMiniaturaProducto($item["portada"])) ?>" alt="<?=h($item["titulo"])?>" loading="lazy" decoding="async">
 <?php else: ?><div class="portada-sin-imagen">Sin imagen</div><?php endif; ?>
 <div class="tarjeta-cuerpo tarjeta-producto"><h2><?=h($item["titulo"])?></h2><strong class="precio-producto"><?=number_format((float)$item["precio"],2,",",".")?></strong></div>
 </a></div>
