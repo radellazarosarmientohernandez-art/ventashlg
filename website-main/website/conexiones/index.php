@@ -57,6 +57,7 @@ try {
 }
 
 $esAdmin = isset($_SESSION['usuario_id']) && (($_SESSION['rol'] ?? '') === 'admin');
+$estaAutenticado = isset($_SESSION['usuario_id'], $_SESSION['usuario']);
 if ($esAdmin && empty($_SESSION['csrf_conexiones'])) {
     $_SESSION['csrf_conexiones'] = bin2hex(random_bytes(32));
 }
@@ -99,6 +100,8 @@ h1{margin:0 0 8px;color:var(--azul);font-size:26px}h2{font-size:19px;margin:0 0 
 table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--borde);vertical-align:top}th{background:#f5f8fb;color:#42566b;font-size:13px}
 button{background:var(--azul);color:#fff;border:0;border-radius:7px;padding:10px 16px;font:inherit;cursor:pointer}button.danger{background:#a52d36}
 code{overflow-wrap:anywhere}.agent{max-width:280px;overflow-wrap:anywhere;font-size:12px}
+.enlace-sesion{display:inline-block;padding:9px 14px;border:1px solid var(--azul);border-radius:7px;color:var(--azul);text-decoration:none;font-weight:600}
+.enlace-sesion:hover{background:#eaf2f9}
 @media(max-width:600px){main{margin:18px auto}.panel{padding:17px}h1{font-size:22px}}
 </style>
 </head>
@@ -115,6 +118,13 @@ Aquí solo se muestran los accesos asociados a este navegador. Si borras sus coo
 <?php endif; ?>
 </p>
 <p><strong><?= $esAdmin ? 'Total de accesos registrados:' : 'Tus accesos registrados:' ?></strong> <?= $total ?>. Se muestran los últimos 100.</p>
+<p>
+<?php if ($estaAutenticado): ?>
+<a class="enlace-sesion" href="../cerrar_sesion.php">Cerrar sesión</a>
+<?php else: ?>
+<a class="enlace-sesion" href="../login.php?return=conexiones%2Findex.php">Iniciar sesión</a>
+<?php endif; ?>
+</p>
 </section>
 <section class="panel">
 <?php if ($esAdmin): ?>
@@ -143,7 +153,6 @@ Aquí solo se muestran los accesos asociados a este navegador. Si borras sus coo
 <?php if (!$registros): ?><tr><td colspan="5">Todavía no hay accesos registrados desde este navegador.</td></tr><?php endif; ?>
 </tbody></table></div>
 </section>
-<p class="muted"><a href="../index.php">Volver a VentasHLG</a></p>
 </main>
 </body>
 </html>
