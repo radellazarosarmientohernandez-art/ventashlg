@@ -10,7 +10,7 @@ if ($_SERVER["REQUEST_METHOD"]!=="POST" || !hash_equals($_SESSION["csrf_token"]?
 }
 $q=$conexion->query("SELECT DISTINCT imagen FROM contenido_imagenes");
 $nombres=$q->fetchAll(PDO::FETCH_COLUMN);
-$creadas=0; $existentes=0; $fallidas=0; $ahorro=0;
+$creadas=0; $fallidas=0; $ahorro=0;
 foreach($nombres as $nombre) {
     $base=basename((string)$nombre);
     if($base==="" || $base!==(string)$nombre) { $fallidas++; continue; }
@@ -27,6 +27,6 @@ foreach($nombres as $nombre) {
 ?>
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miniaturas - VentasHLG</title><link rel="stylesheet" href="styles/estilos.css?v=<?= filemtime(__DIR__."/styles/estilos.css") ?>"></head>
 <body><main class="pagina"><section class="panel-formulario"><h1>Miniaturas del catálogo</h1><p>Se regeneran las miniaturas a un máximo de 360 píxeles por lado. Las fotografías originales permanecen intactas.</p>
-<p>Miniaturas nuevas: <strong><?= (int)$creadas ?></strong></p><p>Miniaturas omitidas por error: <strong><?= (int)$existentes ?></strong></p><p>No procesadas: <strong><?= (int)$fallidas ?></strong></p>
+<p>Miniaturas nuevas: <strong><?= (int)$creadas ?></strong></p><p>No procesadas: <strong><?= (int)$fallidas ?></strong></p>
 <p>Reducción estimada de tamaño en las imágenes procesadas: <strong><?= number_format($ahorro/1048576,2) ?> MB</strong></p>
 <p>Las fotografías originales no se modificaron.</p><a class="boton" href="mi_cuenta.php?tab=perfil">Volver a Mi cuenta</a></section></main></body></html>
