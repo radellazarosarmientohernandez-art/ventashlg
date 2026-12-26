@@ -8,12 +8,14 @@ additional attempts. Remote files are never deleted.
 """
 import os
 import sys
+import time
 from ftplib import FTP, error_perm
 from pathlib import Path
 
 LOCAL_ROOT = Path("website-main/website")
 REMOTE_ROOT = "/htdocs"
 RETRY_ATTEMPTS = 2
+RETRY_DELAY = 4
 FTP_TIMEOUT = 180
 
 
@@ -125,6 +127,12 @@ def main():
         uploaded = False
 
         for retry_number in range(1, RETRY_ATTEMPTS + 1):
+            print(
+                f"Waiting {RETRY_DELAY} seconds before retry "
+                f"{retry_number}/{RETRY_ATTEMPTS} for {relative_path}...",
+                flush=True,
+            )
+            time.sleep(RETRY_DELAY)
             ftp, success, error = upload_attempt(
                 ftp,
                 path,
