@@ -56,6 +56,8 @@ def upload_one(ftp, path, relative_path):
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
+            if ftp is None:
+                ftp = connect()
             ensure_remote_dir(ftp, "" if remote_dir == "." else remote_dir)
             with path.open("rb") as source:
                 ftp.storbinary(f"STOR {remote_name}", source, blocksize=128 * 1024)
