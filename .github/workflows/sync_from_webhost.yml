@@ -1,6 +1,11 @@
 name: Sync repository from InfinityFree
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/sync_from_webhost.yml"
   workflow_dispatch:
 
 permissions:
