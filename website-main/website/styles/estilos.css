@@ -2201,25 +2201,38 @@ select,
     }
 }
 
-/* Acciones de la ficha: cada botón ocupa un extremo de la fila. */
-.detalle-cabecera .acciones-contenido {
-    flex: 0 0 100%;
-    width: 100%;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px 24px;
-    margin-left: 0;
+/* Acciones independientes en la cabecera de la ficha del producto. */
+.detalle-cabecera {
+    align-items: flex-start;
 }
-.detalle-cabecera .acciones-contenido .boton {
-    margin: 0;
+.detalle-cabecera-info {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.detalle-accion-vendedor {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 16px;
+}
+.detalle-accion-catalogo {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: flex-end;
+    margin-left: auto;
 }
 @media (max-width: 600px) {
-    .detalle-cabecera .acciones-contenido {
+    .detalle-cabecera {
         flex-direction: column;
         align-items: stretch;
-        gap: 12px;
     }
-    .detalle-cabecera .acciones-contenido .boton {
+    .detalle-accion-vendedor,
+    .detalle-accion-catalogo {
+        width: 100%;
+        justify-content: stretch;
+        margin-left: 0;
+    }
+    .detalle-accion-vendedor .boton,
+    .detalle-accion-catalogo .boton {
         width: 100%;
         text-align: center;
     }
