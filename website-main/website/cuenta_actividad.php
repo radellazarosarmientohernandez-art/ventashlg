@@ -69,9 +69,6 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
    header("Location: mi_cuenta.php?tab=mensajes");exit;
   }
 
-   $q=$conexion->prepare("DELETE FROM mensajes WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");
-   $q->execute([$yo,$otroId,$otroId,$yo]);
-  }
   header("Location: mi_cuenta.php?tab=mensajes");exit;
  }
  $destId=filter_var($_POST["destinatario_id"]??null,FILTER_VALIDATE_INT);$texto=trim($_POST["mensaje"]??"");
