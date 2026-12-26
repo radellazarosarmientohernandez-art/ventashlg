@@ -24,6 +24,13 @@ function longitudTexto($texto) {
 
 $usuarioId = (int)$_SESSION["usuario_id"];
 $esAdmin = (($_SESSION["rol"] ?? "") === "admin");
+try {
+    $columnasMensajes = $conexion->query("SHOW COLUMNS FROM mensajes")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array("oculto_remitente", $columnasMensajes, true)) $conexion->exec("ALTER TABLE mensajes ADD COLUMN oculto_remitente TINYINT(1) NOT NULL DEFAULT 0");
+    if (!in_array("oculto_destinatario", $columnasMensajes, true)) $conexion->exec("ALTER TABLE mensajes ADD COLUMN oculto_destinatario TINYINT(1) NOT NULL DEFAULT 0");
+} catch (Throwable $e) {
+    error_log("No se pudieron preparar las copias privadas de mensajes: " . $e->getMessage());
+}
 $tabCuenta = (string)($_GET["tab"] ?? "productos");
 if ($tabCuenta === "conversaciones" || $tabCuenta === "notificaciones") $tabCuenta = "mensajes";
 if ($tabCuenta === "mis_intereses") $tabCuenta = "productos_interes";
@@ -50,7 +57,7 @@ try {
     error_log("No se pudo consultar el contador de personas interesadas: " . $e->getMessage());
 }
 try {
-    $qNoLeidos = $conexion->prepare("SELECT COUNT(*) FROM mensajes WHERE destinatario_id = ? AND leido = 0");
+    $qNoLeidos = $conexion->prepare("SELECT COUNT(*) FROM mensajes WHERE destinatario_id = ? AND leido = 0 AND oculto_destinatario = 0");
     $qNoLeidos->execute([$usuarioId]);
     $mensajesNoLeidos = (int)$qNoLeidos->fetchColumn();
 } catch (Throwable $e) {
