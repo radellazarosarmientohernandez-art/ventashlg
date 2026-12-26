@@ -66,8 +66,6 @@ if($_SERVER["REQUEST_METHOD"]==="POST"){
   if(($_POST["accion"]??"")==="eliminar_conversacion"){
    $otroId=filter_var($_POST["otro_usuario_id"]??null,FILTER_VALIDATE_INT);
    if($otroId&&$otroId!==$yo){if($esAdmin){$q=$conexion->prepare("DELETE FROM mensajes WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");$q->execute([$yo,$otroId,$otroId,$yo]);}else{$q=$conexion->prepare("UPDATE mensajes SET oculto_remitente=CASE WHEN remitente_id=? THEN 1 ELSE oculto_remitente END, oculto_destinatario=CASE WHEN destinatario_id=? THEN 1 ELSE oculto_destinatario END WHERE (remitente_id=? AND destinatario_id=?) OR (remitente_id=? AND destinatario_id=?)");$q->execute([$yo,$yo,$yo,$otroId,$otroId,$yo]);}}
-   header("Location: mi_cuenta.php?tab=mensajes");exit;
-  }
 
   header("Location: mi_cuenta.php?tab=mensajes");exit;
  }
