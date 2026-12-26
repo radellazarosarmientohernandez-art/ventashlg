@@ -91,7 +91,26 @@ try {
   }
   $parametrosPaginacion=$_GET; unset($parametrosPaginacion["pagina"],$parametrosPaginacion["id"]);
  }
+
 } catch(Throwable $e) { error_log("Error al cargar productos: ".$e->getMessage()); $errorCatalogo=true; }
+
+// Agrupar las fotos de la ficha por dimensiones reales para presentar juntas
+// de dos en dos las que tienen exactamente el mismo tamaño.
+$gruposGaleria = [];
+if ($producto && $imagenes) {
+    foreach ($imagenes as $indiceImagen => $nombreImagen) {
+        $archivoImagen = __DIR__ . "/uploads/" . basename((string)$nombreImagen);
+        $dimensiones = @getimagesize($archivoImagen);
+        if ($dimensiones && !empty($dimensiones[0]) && !empty($dimensiones[1])) {
+            $claveDimensiones = (int)$dimensiones[0] . "x" . (int)$dimensiones[1];
+        } else {
+            // Si no se pueden leer las dimensiones, mantener la foto individual.
+            $claveDimensiones = "individual-" . $indiceImagen;
+        }
+        if (!isset($gruposGaleria[$claveDimensiones])) $gruposGaleria[$claveDimensiones] = [];
+        $gruposGaleria[$claveDimensiones][] = $nombreImagen;
+    }
+}
 
 // Crear la tabla de respuestas sin exigir una migración manual.
 try {
@@ -289,9 +308,16 @@ if ($producto) {
    </div>
    <div class="detalle-accion-catalogo"><a class="boton boton-secundario" href="index.php">Volver al catálogo</a></div>
   </div>
-  <?php if($imagenes): ?><div class="galeria"><?php foreach($imagenes as $imagen): ?>
-   <a class="imagen-galeria" href="uploads/<?=rawurlencode(basename($imagen))?>" target="_blank" rel="noopener"><img src="uploads/<?=rawurlencode(basename($imagen))?>" alt="<?=h($producto["titulo"])?>" loading="lazy" decoding="async"></a>
-  <?php endforeach; ?></div><?php else: ?><div class="sin-imagen">Este producto todavía no tiene imágenes.</div><?php endif; ?>
+  <?php if($imagenes): ?><div class="galeria">
+   <?php foreach($gruposGaleria as $grupoImagenes): ?>
+    <?php foreach(array_chunk($grupoImagenes, 2) as $parImagenes): ?>
+     <?php if(count($parImagenes) === 2): ?><div class="galeria-par">
+      <?php foreach($parImagenes as $imagen): ?><a class="imagen-galeria" href="uploads/<?=rawurlencode(basename($imagen))?>" target="_blank" rel="noopener"><img src="uploads/<?=rawurlencode(basename($imagen))?>" alt="<?=h($producto["titulo"])?>" loading="lazy" decoding="async"></a><?php endforeach; ?>
+     </div>
+     <?php else: ?><div class="galeria-individual"><a class="imagen-galeria" href="uploads/<?=rawurlencode(basename($parImagenes[0]))?>" target="_blank" rel="noopener"><img src="uploads/<?=rawurlencode(basename($parImagenes[0]))?>" alt="<?=h($producto["titulo"])?>" loading="lazy" decoding="async"></a></div><?php endif; ?>
+    <?php endforeach; ?>
+   <?php endforeach; ?>
+  </div><?php else: ?><div class="sin-imagen">Este producto todavía no tiene imágenes.</div><?php endif; ?>
   <div class="descripcion-detalle"><?=nl2br(h($producto["descripcion"]))?></div>
   <p class="fecha-contenido">Publicado / actualizado: <?=h($producto["fecha_actualizacion"])?></p>
  </article>
