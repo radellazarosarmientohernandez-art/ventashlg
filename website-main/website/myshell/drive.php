@@ -158,8 +158,13 @@ function ms_drive_find_file(string $name, string $parentId): ?array
 function ms_drive_read_file(string $fileId): string
 {
     $url = 'https://www.googleapis.com/drive/v3/files/' . rawurlencode($fileId) . '?alt=media';
-    $response = ms_drive_request('GET', $url);
-    return (string)($response['raw'] ?? '');
+    $response = ms_http_request('GET', $url, [
+        'Authorization: Bearer ' . ms_drive_access_token(),
+    ]);
+    if ($response['status'] < 200 || $response['status'] >= 300) {
+        throw new RuntimeException('Google Drive no pudo leer el archivo (' . $response['status'] . ').');
+    }
+    return $response['body'];
 }
 
 function ms_drive_create_file(string $name, string $parentId, string $content = ''): array
