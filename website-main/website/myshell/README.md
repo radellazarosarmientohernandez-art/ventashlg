@@ -58,7 +58,7 @@ El panel web solo escribe en `cmd.txt` cuando está vacío. Si todavía contiene
 El cliente consulta:
 
 ```
-action=pull&id=<UUID-v4>
+action=pull&id=<UUID-v4>&protocol=2
 ```
 
 Si no hay comando:
@@ -79,17 +79,17 @@ task=command
 command_b64=<comando codificado en Base64>
 ```
 
-El cliente debe decodificar `command_b64` como Base64 UTF-8 y entregar el texto resultante al proceso hijo. El contenido puede incluir espacios, signos de puntuación y saltos de línea.
+El cliente nuevo debe enviar `protocol=2`, decodificar `command_b64` como Base64 UTF-8 y entregar el texto resultante al proceso hijo. Los clientes antiguos que no envían `protocol=2` reciben `task=none` y no consumen el comando, de modo que no lo pierden antes de actualizarse. El contenido puede incluir espacios, signos de puntuación y saltos de línea.
 
 ## Envío de la salida
 
 El cliente mantiene en memoria la salida textual acumulada desde el inicio del proceso hijo, combinando stdout y stderr sin etiquetas ni separación. Cada reporte envía el acumulado completo:
 
 ```
-action=report&id=<UUID-v4>&output=<salida acumulada URL-encoded>
+action=report&id=<UUID-v4>&protocol=2&output=<salida acumulada URL-encoded>
 ```
 
-La API reemplaza el contenido de `output.txt` con el texto recibido. No añade marcas de tiempo ni separa stdout de stderr.
+Con `protocol=2`, la API reemplaza el contenido de `output.txt` con el texto recibido. No añade marcas de tiempo ni separa stdout de stderr. Temporalmente, si recibe el reporte del cliente antiguo sin `protocol=2`, elimina las etiquetas `[STDOUT]`/`[STDERR]` y añade la línea al archivo para mantener visible su salida mientras se actualiza TMP.
 
 Respuesta:
 
