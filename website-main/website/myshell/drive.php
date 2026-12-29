@@ -200,6 +200,22 @@ function ms_drive_context(): array
     $serverFolder = ms_drive_find_folder('servidor', (string)$root['id']);
     if (!$clientsFolder) return ['root' => $root, 'clients_folder' => null, 'server_folder' => $serverFolder, 'clients' => []];
 
+    /* El índice central aporta metadatos descriptivos; las carpetas UUID siguen siendo la fuente de los archivos. */
+    $registryNames = [];
+    $registryFile = $serverFolder ? ms_drive_find_file('clients.json', (string)$serverFolder['id']) : null;
+    if ($registryFile) {
+        $registryData = json_decode(ms_drive_read_file((string)$registryFile['id']), true);
+        $records = is_array($registryData['clients'] ?? null) ? $registryData['clients'] : $registryData;
+        if (is_array($records)) {
+            foreach ($records as $record) {
+                if (!is_array($record)) continue;
+                $registryId = strtolower((string)($record['uuid'] ?? $record['id'] ?? $record['client_id'] ?? ''));
+                if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $registryId)) continue;
+                $registryNames[$registryId] = trim((string)($record['name'] ?? $record['nombre'] ?? ''));
+            }
+        }
+    }
+
     $items = [];
     foreach (ms_drive_children((string)$clientsFolder['id']) as $folder) {
         if (($folder['mimeType'] ?? '') !== 'application/vnd.google-apps.folder') continue;
@@ -207,10 +223,11 @@ function ms_drive_context(): array
         if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $id)) continue;
         $files = [];
         foreach (ms_drive_children((string)$folder['id']) as $file) $files[(string)$file['name']] = $file;
+        $fileName = trim(ms_drive_file_content($files['name.txt'] ?? null));
         $items[] = [
             'id' => $id,
             'folder_id' => (string)$folder['id'],
-            'nombre' => trim(ms_drive_file_content($files['name.txt'] ?? null)),
+            'nombre' => $fileName !== '' ? $fileName : (string)($registryNames[$id] ?? ''),
             'status' => trim(ms_drive_file_content($files['status.txt'] ?? null)),
             'pending' => trim(ms_drive_file_content($files['cmd.txt'] ?? null)) !== '',
             'cmd_file' => $files['cmd.txt'] ?? null,
