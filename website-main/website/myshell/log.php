@@ -13,15 +13,21 @@ if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
     exit('ID no válido.');
 }
 
-$file = __DIR__ . '/clientes/' . $id . '/output.txt';
-if (!is_file($file)) {
-    http_response_code(404);
-    exit('Cliente no encontrado.');
-}
-
+require __DIR__ . '/drive.php';
 header('Content-Type: text/plain; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-Content-Type-Options: nosniff');
 
-/* Este endpoint solo lee output.txt; nunca lo modifica. */
-readfile($file);
+try {
+    $context = ms_drive_context();
+    $client = ms_drive_client($context, $id);
+    if (!$client) {
+        http_response_code(404);
+        exit('Cliente no encontrado.');
+    }
+    /* PHP solo consulta output.txt; nunca lo modifica. */
+    echo ms_drive_file_content($client['output_file'] ?? null);
+} catch (Throwable $e) {
+    http_response_code(503);
+    echo 'No se pudo consultar Google Drive: ' . $e->getMessage();
+}
