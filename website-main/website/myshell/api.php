@@ -107,6 +107,11 @@ if (!is_dir($clientDir)) {
 file_put_contents($clientDir . '/status.txt', gmdate('Y-m-d H:i:s') . ' UTC');
 
 if ($action === 'pull') {
+    /* El cliente anterior no debe consumir comandos nuevos hasta actualizarse. */
+    if ((string)($input['protocol'] ?? '') !== '2') {
+        api_response(200, ['OK', 'action=pull', 'task=none', 'command_b64=', 'protocol=upgrade_required']);
+    }
+
     $cmdFile = $clientDir . '/cmd.txt';
     if (!is_file($cmdFile)) {
         api_response(200, ['OK', 'action=pull', 'task=none', 'command_b64=']);
@@ -136,16 +141,26 @@ if ($action === 'report') {
         api_response(400, ['ERROR', 'code=invalid_output']);
     }
 
-    /* Cada reporte sustituye output.txt por el registro acumulado completo. */
     $logFile = $clientDir . '/output.txt';
-    if (file_put_contents($logFile, $output) === false) {
+    if ((string)($input['protocol'] ?? '') === '2') {
+        /* Protocolo nuevo: reemplaza con la salida acumulada completa. */
+        $contentToSave = $output;
+    } else {
+        /* Compatibilidad temporal: el cliente anterior envía una línea por petición. */
+        $legacyLine = preg_replace('/^\[(?:STDOUT|STDERR)\]\s*/', '', $output);
+        $previous = is_file($logFile) ? (string)file_get_contents($logFile) : '';
+        $separator = ($previous !== '' && substr($previous, -1) !== "\n") ? "\n" : '';
+        $contentToSave = $previous . $separator . $legacyLine . "\n";
+    }
+
+    if (file_put_contents($logFile, $contentToSave) === false) {
         api_response(500, ['ERROR', 'code=output_write_failed']);
     }
 
     api_response(200, [
         'OK',
         'action=report',
-        'bytes_received=' . strlen($output),
+        'bytes_received=' . strlen($contentToSave),
     ]);
 }
 
