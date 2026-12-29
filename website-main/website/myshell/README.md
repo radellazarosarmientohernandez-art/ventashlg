@@ -31,3 +31,35 @@ Accede a `/myshell/` con una cuenta cuyo rol sea `admin`. Desde allí puedes asi
 - `disk_usage`
 
 No se admiten comandos arbitrarios del sistema.
+
+## API HTTP para el cliente Python
+
+También está disponible `api.php`. Esta interfaz usa HTTP POST y JSON UTF-8; no requiere FTP ni conexiones remotas a MySQL. El cliente Python debe enviar la clave mediante la cabecera `X-API-Key` y un cuerpo JSON.
+
+Antes de usarla, copia `private/myshell_config.example.php` como `private/myshell_config.php` en el alojamiento y configura `api_key` con una clave aleatoria larga. No publiques ese archivo ni incluyas la clave en Git.
+
+URL: `https://TU-DOMINIO/myshell/api.php`
+
+Ejemplo de registro:
+```http
+POST /myshell/api.php
+Content-Type: application/json
+X-API-Key: TU_CLAVE
+```
+```json
+{"action":"register","id":"identificador-del-equipo"}
+```
+
+Consultar y consumir la tarea pendiente:
+```json
+{"action":"pull","id":"identificador-del-equipo"}
+```
+La respuesta contiene `task` con una de estas tareas: `status`, `hostname`, `uptime`, `disk_usage`; si no hay tarea pendiente, `task` será `null`. La tarea se consume al consultarla.
+
+Enviar el resultado:
+```json
+{"action":"report","id":"identificador-del-equipo","output":"Texto devuelto por el cliente"}
+```
+
+Todas las respuestas son JSON. Los errores incluyen `ok: false` y un código en `error`. El nombre descriptivo del cliente sigue siendo exclusivo del administrador y se configura desde el panel web. La API no acepta comandos arbitrarios del sistema.
+
