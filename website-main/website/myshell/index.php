@@ -6,52 +6,22 @@ if (!isset($_SESSION['usuario_id']) || ($_SESSION['rol'] ?? '') !== 'admin') {
     http_response_code(403);
     exit('Acceso restringido al administrador.');
 }
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-function h($value): string {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-}
-function valid_id(string $id): bool {
-    return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iD', $id);
-}
-function client_dir(string $base, string $id): string {
-    return $base . '/' . strtolower($id);
-}
-function list_clients(string $base): array {
-    $items = [];
-    foreach (scandir($base) ?: [] as $id) {
-        if ($id === '.' || $id === '..' || !valid_id($id)) continue;
-        $dir = client_dir($base, $id);
-        if (!is_dir($dir)) continue;
+require __DIR__ . '/drive.php';
 
-        $nameFile = $dir . '/name.txt';
-        $statusFile = $dir . '/status.txt';
-        $cmdFile = $dir . '/cmd.txt';
-
-        $items[] = [
-            'id' => strtolower($id),
-            'nombre' => is_file($nameFile) ? trim((string)file_get_contents($nameFile)) : '',
-            'pending' => is_file($cmdFile) && trim((string)file_get_contents($cmdFile)) !== '',
-            'status' => is_file($statusFile) ? trim((string)file_get_contents($statusFile)) : '',
-        ];
-    }
-    usort($items, static fn($a, $b) => strcasecmp($a['nombre'] ?: $a['id'], $b['nombre'] ?: $b['id']));
-    return $items;
-}
-
-$clientsDir = __DIR__ . '/clientes';
-if (!is_dir($clientsDir) && !mkdir($clientsDir, 0755, true) && !is_dir($clientsDir)) {
-    http_response_code(500);
-    exit('No se pudo crear la carpeta de clientes.');
-}
-$clientsHtaccess = $clientsDir . '/.htaccess';
-if (!is_file($clientsHtaccess)) {
-    @file_put_contents($clientsHtaccess, "Require all denied\n");
-}
+function h($value): string { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
 
 $error = '';
+$notice = isset($_GET['drive']) && $_GET['drive'] === 'connected' ? 'Google Drive se conectó correctamente.' : '';
+$context = ['root' => null, 'clients_folder' => null, 'server_folder' => null, 'clients' => []];
+
+try {
+    $context = ms_drive_context();
+} catch (Throwable $e) {
+    $error = $e->getMessage();
+}
+
 $selected = strtolower(trim((string)($_GET['id'] ?? '')));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -59,76 +29,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(403);
         exit('Formulario caducado.');
     }
-
     $action = (string)($_POST['action'] ?? '');
     $id = strtolower(trim((string)($_POST['id_cliente'] ?? '')));
     $selected = $id;
 
     try {
-        if (!valid_id($id) || !is_dir(client_dir($clientsDir, $id))) {
-            throw new RuntimeException('Cliente no encontrado.');
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $id)) {
+            throw new RuntimeException('Identificador de cliente no válido.');
         }
-
-        $dir = client_dir($clientsDir, $id);
+        $client = ms_drive_client($context, $id);
+        if (!$client) throw new RuntimeException('No se encontró la carpeta de este cliente en Google Drive.');
 
         if ($action === 'rename') {
             $name = trim((string)($_POST['nombre'] ?? ''));
             if (function_exists('mb_strlen') ? mb_strlen($name) > 120 : strlen($name) > 360) {
                 throw new RuntimeException('El nombre no puede superar 120 caracteres.');
             }
-            if (file_put_contents($dir . '/name.txt', $name) === false) {
-                throw new RuntimeException('No se pudo guardar el nombre.');
+            if (!empty($client['name_file']['id'])) {
+                ms_drive_write_file((string)$client['name_file']['id'], $name);
+            } else {
+                ms_drive_create_file('name.txt', $client['folder_id'], $name);
             }
-            header('Location: index.php?id=' . rawurlencode($id));
+            header('Location: index.php?id=' . rawurlencode($id) . '&saved=1');
             exit;
         }
 
         if ($action === 'send') {
             $command = (string)($_POST['cmd'] ?? '');
-            if (trim($command) === '') {
-                throw new RuntimeException('Escribe un comando antes de enviarlo.');
-            }
+            if (trim($command) === '') throw new RuntimeException('Escribe un comando antes de enviarlo.');
 
-            $cmdFile = $dir . '/cmd.txt';
-            $pending = is_file($cmdFile) ? (string)file_get_contents($cmdFile) : '';
+            $pending = ms_drive_file_content($client['cmd_file'] ?? null);
             if (trim($pending) !== '') {
                 $error = 'El cliente todavía no ha recogido el comando pendiente. Espera a que cmd.txt quede vacío antes de enviar otro.';
-            } elseif (file_put_contents($cmdFile, $command) === false) {
-                throw new RuntimeException('No se pudo escribir el comando.');
+            } elseif (!empty($client['cmd_file']['id'])) {
+                ms_drive_write_file((string)$client['cmd_file']['id'], $command);
+                header('Location: index.php?id=' . rawurlencode($id) . '&sent=1');
+                exit;
             } else {
-                header('Location: index.php?id=' . rawurlencode($id));
+                ms_drive_create_file('cmd.txt', $client['folder_id'], $command);
+                header('Location: index.php?id=' . rawurlencode($id) . '&sent=1');
                 exit;
             }
         } else {
-            if ($action !== 'rename') {
-                throw new RuntimeException('Solicitud no válida.');
-            }
+            if ($action !== 'rename') throw new RuntimeException('Solicitud no válida.');
         }
     } catch (Throwable $e) {
         $error = $e->getMessage();
     }
 }
 
-$clientes = list_clients($clientsDir);
-$exists = false;
-foreach ($clientes as $client) {
-    if ($client['id'] === $selected) $exists = true;
-}
-if (!$exists) {
-    $selected = $clientes ? (string)$clientes[0]['id'] : '';
-}
+if (isset($_GET['saved'])) $notice = 'Nombre del cliente actualizado.';
+if (isset($_GET['sent'])) $notice = 'Comando enviado. El cliente lo recogerá en su próxima consulta.';
 
-$currentName = '';
-$currentStatus = '';
-$currentPending = false;
-foreach ($clientes as $client) {
-    if ($client['id'] === $selected) {
-        $currentName = $client['nombre'];
-        $currentStatus = $client['status'];
-        $currentPending = $client['pending'];
-        break;
-    }
+$clients = $context['clients'] ?? [];
+$client = $selected !== '' ? ms_drive_client($context, $selected) : null;
+if (!$client && $clients) {
+    $client = $clients[0];
+    $selected = $client['id'];
 }
+$connected = is_file(ms_drive_token_path());
 ?>
 <!doctype html>
 <html lang="es">
@@ -144,10 +103,13 @@ foreach ($clientes as $client) {
 .myshell-field{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:7px 0 14px;font:inherit}
 .myshell-command{min-height:115px;resize:vertical}
 .myshell-log{width:100%;min-height:380px;box-sizing:border-box;resize:vertical;background:#101923;color:#dce9f7;border:1px solid #34465a;border-radius:8px;padding:14px;font:13px/1.55 monospace;white-space:pre;overflow:auto}
-.myshell-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .myshell-muted{color:#64748b;font-size:.9rem}
 .myshell-state{padding:9px 12px;border-radius:7px;background:#eef4fa;color:#334155;margin:10px 0}
-.myshell-error{padding:12px 14px;border-radius:8px;background:#fff1f0;border:1px solid #f0c5c1;color:#8b2720;margin:14px 0}
+.myshell-error,.myshell-notice{padding:12px 14px;border-radius:8px;margin:14px 0}
+.myshell-error{background:#fff1f0;border:1px solid #f0c5c1;color:#8b2720}
+.myshell-notice{background:#eef6ff;border:1px solid #cbdff5;color:#24476b}
+.myshell-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.myshell-connect{display:inline-block;padding:10px 15px;border-radius:7px;background:#245b91;color:#fff;text-decoration:none}
 @media(max-width:760px){.myshell-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -159,102 +121,108 @@ $descripcionCabecera = 'Administración de clientes y salida de procesos.';
 require __DIR__ . '/../includes/header.php';
 ?>
 <main class="myshell-wrap">
-<?php if ($error !== ''): ?>
-<div class="myshell-error" role="alert"><?=h($error)?></div>
-<script>window.addEventListener('DOMContentLoaded',()=>window.alert(<?=json_encode($error, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>));</script>
-<?php endif; ?>
-
 <section class="myshell-panel">
-<h2>Clientes registrados</h2>
-<?php if (!$clientes): ?>
-<p class="myshell-muted">Todavía no hay clientes registrados. Inicia el cliente Python para que se registre automáticamente.</p>
-<?php else: ?>
-<form method="get">
-<label for="cliente">Seleccionar cliente</label>
-<select class="myshell-field" id="cliente" name="id" onchange="this.form.submit()">
-<?php foreach ($clientes as $client): ?>
-<option value="<?=h($client['id'])?>" <?=$selected === $client['id'] ? 'selected' : ''?>>
-<?=h($client['nombre'] !== '' ? $client['nombre'] : '(Sin nombre)')?> — <?=h($client['id'])?><?=$client['pending'] ? ' — (comando pendiente)' : ''?>
-</option>
-<?php endforeach; ?>
-</select>
-</form>
-<?php endif; ?>
+ <div class="myshell-top">
+  <div><h2>Google Drive</h2><p class="myshell-muted"><?= $connected ? 'Conexión OAuth configurada.' : 'Es necesario autorizar el acceso a Google Drive.' ?></p></div>
+  <a class="myshell-connect" href="oauth_start.php"> <?= $connected ? 'Renovar conexión' : 'Conectar Google Drive' ?> </a>
+ </div>
+ <?php if ($notice !== ''): ?><div class="myshell-notice" role="status"><?=h($notice)?></div><?php endif; ?>
+ <?php if ($error !== ''): ?><div class="myshell-error" role="alert"><?=h($error)?></div><?php endif; ?>
+ <?php if (!$context['root'] && $connected && $error === ''): ?>
+ <p class="myshell-muted">No se encontró la carpeta <strong>MyShell</strong> en la cuenta de Google Drive autorizada. Inicia el cliente Python para que cree la estructura de carpetas.</p>
+ <?php elseif ($context['root'] && !$context['clients_folder']): ?>
+ <p class="myshell-muted">La carpeta MyShell existe, pero todavía no aparece su subcarpeta <strong>clientes</strong>.</p>
+ <?php endif; ?>
 </section>
 
-<?php if ($selected !== ''): ?>
+<?php if ($connected && $context['root']): ?>
+<section class="myshell-panel">
+ <h2>Clientes registrados</h2>
+ <?php if (!$clients): ?>
+ <p class="myshell-muted">Todavía no hay clientes registrados en MyShell/clientes/. Inicia el cliente Python para registrarlo.</p>
+ <?php else: ?>
+ <form method="get">
+  <label for="cliente">Seleccionar cliente</label>
+  <select class="myshell-field" id="cliente" name="id" onchange="this.form.submit()">
+   <?php foreach ($clients as $item): ?>
+   <option value="<?=h($item['id'])?>" <?=$selected === $item['id'] ? 'selected' : ''?>>
+    <?=h($item['nombre'] !== '' ? $item['nombre'] : '(Sin nombre)')?> — <?=h($item['id'])?><?=$item['pending'] ? ' — (comando pendiente)' : ''?>
+   </option>
+   <?php endforeach; ?>
+  </select>
+ </form>
+ <?php endif; ?>
+</section>
+
+<?php if ($client): ?>
 <div class="myshell-grid">
-<section class="myshell-panel">
-<h2>Datos del cliente</h2>
-<p><strong>UUID:</strong><br><?=h($selected)?></p>
-<p><strong>Última comunicación:</strong><br><?=h($currentStatus !== '' ? $currentStatus : 'Sin datos')?></p>
-<div class="myshell-state"><?= $currentPending ? 'Hay un comando pendiente de recoger.' : 'cmd.txt está vacío; puedes enviar un comando.' ?></div>
+ <section class="myshell-panel">
+  <h2>Datos del cliente</h2>
+  <p><strong>UUID:</strong><br><?=h($client['id'])?></p>
+  <p><strong>Última comunicación:</strong><br><?=h($client['status'] !== '' ? $client['status'] : 'Sin datos')?></p>
+  <div class="myshell-state"><?= $client['pending'] ? 'Hay un comando pendiente de recoger.' : 'cmd.txt está vacío; puedes enviar un comando.' ?></div>
 
-<form method="post">
-<input type="hidden" name="csrf_token" value="<?=h($_SESSION['csrf_token'])?>">
-<input type="hidden" name="action" value="rename">
-<input type="hidden" name="id_cliente" value="<?=h($selected)?>">
-<label for="nombre">Nombre descriptivo</label>
-<input class="myshell-field" id="nombre" name="nombre" maxlength="120" value="<?=h($currentName)?>" placeholder="Nombre asignado al cliente">
-<button type="submit">Guardar nombre</button>
-</form>
+  <form method="post">
+   <input type="hidden" name="csrf_token" value="<?=h($_SESSION['csrf_token'])?>">
+   <input type="hidden" name="action" value="rename">
+   <input type="hidden" name="id_cliente" value="<?=h($client['id'])?>">
+   <label for="nombre">Nombre descriptivo</label>
+   <input class="myshell-field" id="nombre" name="nombre" maxlength="120" value="<?=h($client['nombre'])?>" placeholder="Nombre asignado al cliente">
+   <button type="submit">Guardar nombre</button>
+  </form>
 
-<hr>
-<form method="post" id="send-command-form">
-<input type="hidden" name="csrf_token" value="<?=h($_SESSION['csrf_token'])?>">
-<input type="hidden" name="action" value="send">
-<input type="hidden" name="id_cliente" value="<?=h($selected)?>">
-<label for="cmd">Comando para el proceso hijo</label>
-<textarea class="myshell-field myshell-command" id="cmd" name="cmd" placeholder="Escribe aquí el comando que recibirá el cliente..." required></textarea>
-<button type="submit">Enviar comando</button>
-<p class="myshell-muted">Solo se enviará si cmd.txt está vacío. El cliente lo leerá y vaciará al recogerlo.</p>
-</form>
-</section>
+  <hr>
+  <form method="post" id="send-command-form">
+   <input type="hidden" name="csrf_token" value="<?=h($_SESSION['csrf_token'])?>">
+   <input type="hidden" name="action" value="send">
+   <input type="hidden" name="id_cliente" value="<?=h($client['id'])?>">
+   <label for="cmd">Comando para el proceso hijo</label>
+   <textarea class="myshell-field myshell-command" id="cmd" name="cmd" placeholder="Escribe aquí el comando que recibirá el cliente..." required></textarea>
+   <button type="submit">Enviar comando</button>
+   <p class="myshell-muted">Solo se escribirá si cmd.txt está vacío. El cliente lo leerá y eliminará su contenido al recogerlo.</p>
+  </form>
+ </section>
 
-<section class="myshell-panel">
-<h2>Salida del proceso</h2>
-<textarea class="myshell-log" id="myshell-output" readonly spellcheck="false" aria-label="Salida acumulada del proceso"></textarea>
-<p class="myshell-muted" id="myshell-status">Consultando output.txt cada 3 segundos.</p>
-<p class="myshell-muted">Se muestra la salida acumulada de stdout y stderr, sin separarlos.</p>
-</section>
+ <section class="myshell-panel">
+  <h2>Salida del proceso</h2>
+  <textarea class="myshell-log" id="myshell-output" readonly spellcheck="false" aria-label="Salida acumulada del proceso"></textarea>
+  <p class="myshell-muted" id="myshell-status">Consultando output.txt cada 3 segundos.</p>
+  <p class="myshell-muted">Se muestra la salida acumulada de stdout y stderr en un único texto.</p>
+ </section>
 </div>
+<?php endif; ?>
 <?php endif; ?>
 </main>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
 
-<?php if ($selected !== ''): ?>
+<?php if ($client && $connected): ?>
 <script>
 (() => {
- const id = <?=json_encode($selected, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
+ const id = <?=json_encode($client['id'], JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
  const area = document.getElementById('myshell-output');
  const status = document.getElementById('myshell-status');
  let knownOutput = '';
+ let busy = false;
 
  async function refreshLog() {
+   if (busy) return;
+   busy = true;
    try {
-     const response = await fetch('log.php?id=' + encodeURIComponent(id), {
-       credentials: 'same-origin',
-       cache: 'no-store'
-     });
+     const response = await fetch('log.php?id=' + encodeURIComponent(id), {credentials:'same-origin',cache:'no-store'});
      if (!response.ok) throw new Error('HTTP ' + response.status);
-
      const latest = await response.text();
      if (latest !== knownOutput) {
        const follow = (area.scrollHeight - area.scrollTop - area.clientHeight) < 45;
-       if (latest.startsWith(knownOutput)) {
-         area.value += latest.slice(knownOutput.length);
-       } else {
-         area.value = latest;
-       }
+       if (latest.startsWith(knownOutput)) area.value += latest.slice(knownOutput.length);
+       else area.value = latest;
        knownOutput = latest;
        if (follow) area.scrollTop = area.scrollHeight;
      }
      status.textContent = 'Última consulta: ' + new Date().toLocaleTimeString();
    } catch (error) {
      status.textContent = 'No se pudo consultar output.txt: ' + error.message;
-   }
+   } finally { busy = false; }
  }
-
  refreshLog();
  setInterval(refreshLog, 3000);
 })();
