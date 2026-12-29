@@ -1,119 +1,74 @@
 # MyShell para VentasHLG
 
-MyShell es el panel web de administración y el punto HTTP de comunicación con los clientes Python. El repositorio del cliente Python es independiente: `radellazarosarmientohernandez-art/tmp`. Los cambios descritos aquí afectan únicamente a VentasHLG.
+MyShell es el panel web de administración de los clientes Python. Los datos compartidos se almacenan directamente en Google Drive mediante Drive API. El repositorio del cliente Python es independiente: `radellazarosarmientohernandez-art/tmp`. Este trabajo modifica únicamente el repositorio VentasHLG.
 
-## Archivos de cada cliente
+## Estructura de Google Drive
 
-Cada cliente se identifica con un UUID v4 persistente y tiene una carpeta propia:
-
-```
-myshell/
-└── clientes/
-    └── <UUID>/
-        ├── cmd.txt
-        ├── output.txt
-        ├── name.txt
-        └── status.txt
-```
-
-- `cmd.txt`: contiene como máximo un comando pendiente.
-- `output.txt`: contiene la salida textual acumulada completa del proceso hijo. stdout y stderr se mezclan en el mismo texto.
-- `name.txt`: nombre descriptivo que puede asignar el administrador.
-- `status.txt`: fecha y hora UTC de la última comunicación del cliente.
-
-El directorio `clientes` está protegido para impedir el acceso directo a sus archivos por HTTP. El acceso se realiza mediante la API.
-
-## Configuración
-
-En el alojamiento, copia `private/myshell_config.example.php` como `private/myshell_config.php` y coloca en `api_key` la misma clave que ya está configurada en `client/conf.ini` del cliente Python. El archivo real no debe publicarse en GitHub.
-
-API:
-`https://ventashlg.infinityfree.me/myshell/api.php`
-
-La API recibe peticiones POST con campos `application/x-www-form-urlencoded; charset=utf-8`. La clave se envía en la cabecera `X-API-Key`. Todas las respuestas son texto plano UTF-8: comienzan con `OK` o `ERROR` y después contienen líneas `clave=valor`.
-
-## Registro del cliente
-
-Petición:
+La cuenta Google autorizada debe contener esta estructura (el cliente Python la creará al registrarse):
 
 ```
-action=register&id=<UUID-v4>
+MyShell/
+├── clientes/
+│   └── <UUID-v4>/
+│       ├── cmd.txt
+│       ├── output.txt
+│       ├── name.txt
+│       └── status.txt
+└── servidor/
+    └── clients.json
 ```
 
-La API crea la carpeta del cliente y los archivos iniciales si todavía no existen. No borra los archivos de un cliente ya registrado.
+- Cada cliente se identifica por un UUID v4 persistente.
+- `cmd.txt` contiene como máximo un comando pendiente. PHP solo lo escribe cuando está vacío. Si todavía contiene texto, el panel informa al administrador y no lo sobrescribe. El cliente lee y elimina el contenido cuando lo recoge.
+- `output.txt` contiene la salida textual completa acumulada desde el inicio del proceso hijo. stdout y stderr se mezclan en el mismo texto. El cliente reemplaza el archivo con el acumulado completo.
+- PHP solo consulta y muestra `output.txt`; nunca lo modifica ni lo vacía.
+- El textarea consulta el archivo cada tres segundos. Si la nueva versión comienza con el texto ya mostrado, añade únicamente el fragmento nuevo. Si el contenido fue reiniciado, resincroniza el textarea con el contenido completo.
+- `name.txt` permite al administrador asignar un nombre descriptivo.
+- `status.txt` muestra el último estado/aviso de comunicación escrito por el cliente.
 
-Respuesta:
+## Configurar OAuth Web en Google Cloud
 
-```
-OK
-action=register
-id=<UUID-v4>
-message=client_registered
-```
+1. Comprueba que Google Drive API esté habilitada en el mismo proyecto de Google Cloud que utiliza el cliente Python.
+2. En Google Auth Platform, conserva la aplicación External y agrega la cuenta Google administradora como Test User si la aplicación está en Testing.
+3. Usa el cliente OAuth **MyShell-Web**, de tipo **Web application**. No uses el JSON del cliente Desktop.
+4. En Authorized redirect URIs debe existir exactamente:
+   `https://ventashlg.infinityfree.me/myshell/oauth_callback.php`
+5. El origen JavaScript autorizado, si lo solicita la configuración, es:
+   `https://ventashlg.infinityfree.me`
+6. El panel solicita el scope:
+   `https://www.googleapis.com/auth/drive.file`
+7. Copia `private/myshell_google_config.example.php` como `private/myshell_google_config.php` y completa `client_id` y `client_secret` con los valores del cliente **MyShell-Web**. Mantén el redirect URI indicado.
+8. Sube el archivo real de configuración directamente a `website/private/` en el alojamiento. No lo subas a GitHub.
+9. Inicia sesión en VentasHLG con la cuenta administradora, abre MyShell y pulsa **Conectar Google Drive**. Autoriza con la misma cuenta Google que utilizará el cliente Python.
+10. El token se guarda en `website/private/myshell_google_token.json`, fuera del directorio público. No lo publiques ni lo compartas.
 
-## Recepción de comandos
+La carpeta `website/private/` está protegida por `.htaccess`. Los secretos y tokens no forman parte del repositorio.
 
-El panel web solo escribe en `cmd.txt` cuando está vacío. Si todavía contiene un comando que el cliente no ha recogido, el panel informa al administrador y no sobrescribe el contenido.
+## Uso del panel
 
-El cliente consulta:
+Abre:
 
-```
-action=pull&id=<UUID-v4>&protocol=2
-```
+`https://ventashlg.infinityfree.me/myshell/`
 
-Si no hay comando:
-
-```
-OK
-action=pull
-task=none
-command_b64=
-```
-
-Si hay un comando, la API lo lee, vacía `cmd.txt` y devuelve:
-
-```
-OK
-action=pull
-task=command
-command_b64=<comando codificado en Base64>
-```
-
-El cliente nuevo debe enviar `protocol=2`, decodificar `command_b64` como Base64 UTF-8 y entregar el texto resultante al proceso hijo. Los clientes antiguos que no envían `protocol=2` reciben `task=none` y no consumen el comando, de modo que no lo pierden antes de actualizarse. El contenido puede incluir espacios, signos de puntuación y saltos de línea.
-
-## Envío de la salida
-
-El cliente mantiene en memoria la salida textual acumulada desde el inicio del proceso hijo, combinando stdout y stderr sin etiquetas ni separación. Cada reporte envía el acumulado completo:
-
-```
-action=report&id=<UUID-v4>&protocol=2&output=<salida acumulada URL-encoded>
-```
-
-Con `protocol=2`, la API reemplaza el contenido de `output.txt` con el texto recibido. No añade marcas de tiempo ni separa stdout de stderr. Temporalmente, si recibe el reporte del cliente antiguo sin `protocol=2`, elimina las etiquetas `[STDOUT]`/`[STDERR]` y añade la línea al archivo para mantener visible su salida mientras se actualiza TMP.
-
-Respuesta:
-
-```
-OK
-action=report
-bytes_received=<cantidad>
-```
-
-## Panel web
-
-Accede a `https://ventashlg.infinityfree.me/myshell/` con una cuenta administradora.
+El acceso está limitado a una sesión de VentasHLG con rol `admin`.
 
 El panel permite:
+- Consultar las carpetas de clientes UUID dentro de `MyShell/clientes/`.
+- Seleccionar un cliente y consultar su última comunicación.
+- Cambiar el nombre descriptivo guardado en `name.txt`.
+- Enviar un comando a `cmd.txt` solo cuando esté vacío.
+- Consultar `output.txt` de forma periódica y añadir al textarea solo el texto nuevo.
 
-- Seleccionar un cliente registrado.
-- Asignarle un nombre descriptivo.
-- Enviar un comando solo cuando `cmd.txt` está vacío.
-- Consultar `output.txt` automáticamente cada tres segundos.
+El panel no necesita que el navegador se conecte directamente a Google Drive: las peticiones se realizan desde PHP en el servidor.
 
-El navegador compara la nueva lectura con la anterior. Cuando el contenido nuevo conserva el texto previo como prefijo, añade únicamente los caracteres nuevos al final del textarea. Si el contenido fue reiniciado o cambió desde el principio, reemplaza el texto mostrado para volver a sincronizarlo.
+## Compatibilidad y alcance actual
 
-PHP solo consulta y muestra `output.txt`; el panel no ofrece una acción para modificarlo ni vaciarlo.
+Esta actualización prepara el panel PHP para acceder directamente a Google Drive. No modifica el repositorio TMP ni el programa Python. Por tanto, el cliente Python todavía debe implementar por su cuenta la estructura y el protocolo de archivos descritos arriba antes de que el panel pueda mostrar clientes o enviar comandos mediante Drive.
 
-## Importante sobre la sincronización del cliente
+El archivo `api.php` existente corresponde al protocolo HTTP anterior y no es utilizado por el nuevo panel de Google Drive. Se conserva para no alterar ni romper el cliente anterior durante esta etapa.
 
-La API de este repositorio ya devuelve comandos en el campo `command_b64` y espera que `report` reciba la salida completa acumulada. El cliente Python actual del repositorio TMP todavía utiliza el protocolo anterior de tareas permitidas y reportes por líneas. Por eso, no envíes comandos desde el panel hasta que se actualice el cliente Python. El repositorio TMP no se ha modificado en este trabajo.
+## Notas
+
+- El cliente OAuth Desktop y el cliente OAuth Web deben pertenecer al mismo proyecto Google Cloud. El cliente Python debe crear los archivos con la misma aplicación/proyecto y con permisos compatibles con `drive.file` para que la cuenta web pueda acceder a ellos.
+- Si Google no devuelve un refresh token, vuelve a pulsar **Conectar Google Drive** para repetir el consentimiento.
+- No se implementan bloqueos ni controles de concurrencia entre lecturas y escrituras; se mantiene el comportamiento sencillo solicitado.
