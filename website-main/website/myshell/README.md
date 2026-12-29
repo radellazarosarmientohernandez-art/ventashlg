@@ -24,7 +24,7 @@ MyShell/
 - PHP solo consulta y muestra `output.txt`; nunca lo modifica ni lo vacía.
 - El textarea consulta el archivo cada tres segundos. Si la nueva versión comienza con el texto ya mostrado, añade únicamente el fragmento nuevo. Si el contenido fue reiniciado, resincroniza el textarea con el contenido completo.
 - `name.txt` permite al administrador asignar un nombre descriptivo.
-- `status.txt` muestra el último estado/aviso de comunicación escrito por el cliente.
+- `status.txt` muestra el último estado/aviso de comunicación escrito por el cliente.\n- El panel consulta `servidor/clients.json` para recuperar nombres descriptivos de respaldo y enumera las carpetas UUID de `clientes/` para acceder a los archivos de cada equipo.
 
 ## Configurar OAuth Web en Google Cloud
 
