@@ -1,80 +1,119 @@
 # MyShell para VentasHLG
 
-Módulo de administración de clientes. El panel PHP administra los clientes y sus tareas permitidas. La comunicación del cliente Python con el alojamiento se realiza mediante la API HTTP de texto plano descrita abajo; no requiere conexiones remotas a MySQL ni FTP para las operaciones de la API.
+MyShell es el panel web de administración y el punto HTTP de comunicación con los clientes Python. El repositorio del cliente Python es independiente: `radellazarosarmientohernandez-art/tmp`. Los cambios descritos aquí afectan únicamente a VentasHLG.
 
-## Estructura de los clientes
+## Archivos de cada cliente
 
-En myshell/clientes/IDENTIFICADOR/ se mantienen:
+Cada cliente se identifica con un UUID v4 persistente y tiene una carpeta propia:
 
-- cmd.txt: tarea pendiente que escribe el administrador y consume el cliente.
-- output.txt: resultados acumulados del cliente.
-- name.txt: nombre descriptivo asignado exclusivamente por el administrador.
-- .htaccess: impide descargar estos archivos directamente por HTTP.
+```
+myshell/
+└── clientes/
+    └── <UUID>/
+        ├── cmd.txt
+        ├── output.txt
+        ├── name.txt
+        └── status.txt
+```
 
-El nombre descriptivo se configura desde el panel web. Accede a /myshell/ con una cuenta cuyo rol sea admin.
+- `cmd.txt`: contiene como máximo un comando pendiente.
+- `output.txt`: contiene la salida textual acumulada completa del proceso hijo. stdout y stderr se mezclan en el mismo texto.
+- `name.txt`: nombre descriptivo que puede asignar el administrador.
+- `status.txt`: fecha y hora UTC de la última comunicación del cliente.
 
-## Configuración de la API
+El directorio `clientes` está protegido para impedir el acceso directo a sus archivos por HTTP. El acceso se realiza mediante la API.
 
-En el alojamiento, copia private/myshell_config.example.php como private/myshell_config.php y configura allí una clave aleatoria larga. No publiques el archivo real ni incluyas la clave en GitHub.
+## Configuración
 
-URL: https://TU-DOMINIO/myshell/api.php
+En el alojamiento, copia `private/myshell_config.example.php` como `private/myshell_config.php` y coloca en `api_key` la misma clave que ya está configurada en `client/conf.ini` del cliente Python. El archivo real no debe publicarse en GitHub.
 
-La API usa solicitudes HTTP POST con cuerpo de texto plano URL-encoded y devuelve respuestas text/plain; charset=utf-8. La clave se envía exclusivamente en la cabecera X-API-Key.
+API:
+`https://ventashlg.infinityfree.me/myshell/api.php`
 
-Formato de petición: action=register&id=identificador-del-equipo
+La API recibe peticiones POST con campos `application/x-www-form-urlencoded; charset=utf-8`. La clave se envía en la cabecera `X-API-Key`. Todas las respuestas son texto plano UTF-8: comienzan con `OK` o `ERROR` y después contienen líneas `clave=valor`.
 
-Los campos y sus valores deben codificarse como URL-encoded (por ejemplo, usando urllib.parse.urlencode en Python). Para report, el campo output también debe codificarse de esa manera, de modo que pueda contener espacios, saltos de línea y caracteres especiales.
+## Registro del cliente
 
-### Registrar un cliente
+Petición:
 
-Cabeceras:
-- Content-Type: text/plain; charset=utf-8
-- X-API-Key: TU_CLAVE
+```
+action=register&id=<UUID-v4>
+```
 
-Cuerpo:
-action=register&id=equipo-prueba
+La API crea la carpeta del cliente y los archivos iniciales si todavía no existen. No borra los archivos de un cliente ya registrado.
 
 Respuesta:
+
+```
 OK
 action=register
-id=equipo-prueba
+id=<UUID-v4>
 message=client_registered
+```
 
-### Consultar y consumir una tarea
+## Recepción de comandos
 
-Cuerpo:
-action=pull&id=equipo-prueba
+El panel web solo escribe en `cmd.txt` cuando está vacío. Si todavía contiene un comando que el cliente no ha recogido, el panel informa al administrador y no sobrescribe el contenido.
 
-Respuesta si no hay tarea:
+El cliente consulta:
+
+```
+action=pull&id=<UUID-v4>
+```
+
+Si no hay comando:
+
+```
 OK
 action=pull
 task=none
+command_b64=
+```
 
-Si hay una tarea, task será uno de estos valores: status, hostname, uptime, disk_usage. La tarea se consume al consultarla.
+Si hay un comando, la API lo lee, vacía `cmd.txt` y devuelve:
 
-### Enviar resultados
+```
+OK
+action=pull
+task=command
+command_b64=<comando codificado en Base64>
+```
 
-Cuerpo URL-encoded:
-action=report&id=equipo-prueba&output=Texto%20devuelto%20por%20el%20cliente
+El cliente debe decodificar `command_b64` como Base64 UTF-8 y entregar el texto resultante al proceso hijo. El contenido puede incluir espacios, signos de puntuación y saltos de línea.
+
+## Envío de la salida
+
+El cliente mantiene en memoria la salida textual acumulada desde el inicio del proceso hijo, combinando stdout y stderr sin etiquetas ni separación. Cada reporte envía el acumulado completo:
+
+```
+action=report&id=<UUID-v4>&output=<salida acumulada URL-encoded>
+```
+
+La API reemplaza el contenido de `output.txt` con el texto recibido. No añade marcas de tiempo ni separa stdout de stderr.
 
 Respuesta:
+
+```
 OK
 action=report
-bytes_received=...
+bytes_received=<cantidad>
+```
 
-### Errores
+## Panel web
 
-Las respuestas de error también son texto plano:
-ERROR
-code=unauthorized
+Accede a `https://ventashlg.infinityfree.me/myshell/` con una cuenta administradora.
 
-La API puede aceptar temporalmente cuerpos JSON de clientes antiguos, pero todas las respuestas se devuelven como texto plano. El protocolo recomendado para Python es texto plano URL-encoded.
+El panel permite:
 
-## Tareas permitidas
+- Seleccionar un cliente registrado.
+- Asignarle un nombre descriptivo.
+- Enviar un comando solo cuando `cmd.txt` está vacío.
+- Consultar `output.txt` automáticamente cada tres segundos.
 
-- status
-- hostname
-- uptime
-- disk_usage
+El navegador compara la nueva lectura con la anterior. Cuando el contenido nuevo conserva el texto previo como prefijo, añade únicamente los caracteres nuevos al final del textarea. Si el contenido fue reiniciado o cambió desde el principio, reemplaza el texto mostrado para volver a sincronizarlo.
 
-No se admiten comandos arbitrarios del sistema.
+PHP solo consulta y muestra `output.txt`; el panel no ofrece una acción para modificarlo ni vaciarlo.
+
+## Importante sobre la sincronización del cliente
+
+La API de este repositorio ya devuelve comandos en el campo `command_b64` y espera que `report` reciba la salida completa acumulada. El cliente Python actual del repositorio TMP todavía utiliza el protocolo anterior de tareas permitidas y reportes por líneas. Por eso, no envíes comandos desde el panel hasta que se actualice el cliente Python. El repositorio TMP no se ha modificado en este trabajo.
